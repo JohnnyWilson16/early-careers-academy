@@ -1,0 +1,71 @@
+# Local full-stack environment: PostgreSQL, S3-compatible storage (RustFS) and the app.
+#   docker compose up -d db s3
+#   docker compose run --rm tools sh -c "npm run db:deploy && npm run storage:init && npm run db:seed"
+#   docker compose up -d app
+# Values below are for local use only. Never reuse them in a shared environment.
+name: intern-training-platform
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://itp:itp_local_password@db:5432/itp
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-only-secret-change-me-0123456789abcdef}
+  BETTER_AUTH_URL: http://localhost:3000
+  APP_URL: http://localhost:3000
+  STORAGE_DRIVER: s3
+  S3_BUCKET: itp-local
+  S3_REGION: us-east-1
+  S3_ENDPOINT: http://s3:9000
+  # Browsers reach storage on the host port, not the Docker network name.
+  S3_PUBLIC_ENDPOINT: http://localhost:9000
+  S3_FORCE_PATH_STYLE: "true"
+  S3_ACCESS_KEY_ID: itp-local-access
+  S3_SECRET_ACCESS_KEY: itp-local-secret-key
+  EMAIL_DRIVER: console
+  LOG_LEVEL: info
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: itp
+      POSTGRES_PASSWORD: itp_local_password
+      POSTGRES_DB: itp
+    ports: ["5432:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-test-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itp -d itp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: itp-local-access
+      RUSTFS_SECRET_KEY: itp-local-secret-key
+    ports: ["9000:9000"]
+    volumes: [s3-data:/data]
+
+  tools:
+    build: { context: ., target: tools }
+    environment:
+      <<: *app-env
+      # The seed creates demo users only outside production.
+      NODE_ENV: development
+    depends_on:
+      db: { condition: service_healthy }
+      s3: { condition: service_started }
+    profiles: [tools]
+
+  app:
+    build: { context: ., target: runner }
+    environment: *app-env
+    ports: ["3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+      s3: { condition: service_started }
+
+volumes:
+  db-data:
+  s3-data:

@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+.next
+.data
+coverage
+test-results
+playwright-report
+src/generated
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+npm-debug.log*
+Dockerfile
+docker-compose.yml

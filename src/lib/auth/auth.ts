@@ -1,0 +1,78 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { env } from "@/lib/config/env";
+import { prisma } from "@/lib/database/prisma";
+import { sendEmailSafely } from "@/server/email/email-adapter";
+
+function createAuth() {
+  const config = env();
+  return betterAuth({
+    appName: "Intern Training Portal",
+    baseURL: config.BETTER_AUTH_URL,
+    secret: config.BETTER_AUTH_SECRET,
+    trustedOrigins: [config.APP_URL],
+    database: prismaAdapter(prisma, { provider: "postgresql" }),
+    advanced: {
+      database: { generateId: "uuid" },
+      useSecureCookies: config.NODE_ENV === "production",
+    },
+    emailAndPassword: {
+      enabled: true,
+      // Accounts are created only through invitations (see invitation-service.ts).
+      disableSignUp: true,
+      minPasswordLength: 10,
+      maxPasswordLength: 128,
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        const url = `${config.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
+        await sendEmailSafely({
+          to: user.email,
+          subject: "Reset your Intern Training Portal password",
+          text: `Open this link to choose a new password. It expires in 1 hour.\n\n${url}`,
+        });
+      },
+    },
+    session: {
+      expiresIn: config.SESSION_MAX_AGE_HOURS * 60 * 60,
+      updateAge: 60 * 60,
+    },
+    rateLimit: {
+      enabled: config.NODE_ENV !== "test",
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 300, max: 3 },
+        "/reset-password": { window: 300, max: 5 },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Only active users may hold a session. Invited and deactivated users are refused.
+          before: async (session) => {
+            const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { status: true } });
+            if (!user || user.status !== "ACTIVE") return false;
+          },
+          after: async (session) => {
+            await prisma.user.update({ where: { id: session.userId }, data: { lastLoginAt: new Date() } });
+          },
+        },
+      },
+    },
+    plugins: [nextCookies()],
+  });
+}
+
+type Auth = ReturnType<typeof createAuth>;
+let instance: Auth | undefined;
+
+/** Lazily created so that `next build` does not need runtime secrets. */
+export function getAuth(): Auth {
+  if (!instance) instance = createAuth();
+  return instance;
+}
