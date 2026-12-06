@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/database/prisma";
 import { getAttemptForIntern, getAttemptResult, saveAnswers, startAttempt, submitAttempt, finalizeExpiredAttempts } from "@/server/services/quiz-attempt-service";
-import { getQuizForIntern, updateQuiz } from "@/server/services/quiz-service";
+import { getQuizForIntern, listInternQuizzes, updateQuiz } from "@/server/services/quiz-service";
 import { createWorld, publishedQuiz, type World } from "./helpers/world";
 
 let w: World;
@@ -120,6 +120,34 @@ describe("quiz attempts", () => {
     // Staff in scope still see the full result.
     const staff = await getAttemptResult(w.actors.trainer, attempt.id);
     expect(staff.score).not.toBeNull();
+  });
+
+  it("keeps correct answers back while the intern has attempts left", async () => {
+    // Default test quiz: 2 attempts, immediate result, correct answers shown.
+    const quiz = await publishedQuiz(w);
+    const first = await startAttempt(w.actors.internB, quiz.id);
+    const afterFirst = await submitAttempt(w.actors.internB, first.attempt.id);
+    expect(afterFirst.score).not.toBeNull();
+    expect(afterFirst.questions).toBeNull();
+    expect(JSON.stringify(afterFirst)).not.toContain("isCorrect");
+    const second = await startAttempt(w.actors.internB, quiz.id);
+    const afterLast = await submitAttempt(w.actors.internB, second.attempt.id);
+    expect(afterLast.questions).toHaveLength(2);
+    // The first attempt now shows them too, and staff always see them.
+    expect((await getAttemptResult(w.actors.internB, first.attempt.id)).questions).toHaveLength(2);
+    expect((await getAttemptResult(w.actors.trainer, first.attempt.id)).questions).toHaveLength(2);
+  });
+
+  it("the quiz list hides the percentage until the result is released", async () => {
+    const hidden = await publishedQuiz(w, { resultVisibility: "HIDDEN" });
+    const open = await publishedQuiz(w);
+    for (const q of [hidden, open]) {
+      const { attempt } = await startAttempt(w.actors.internB, q.id);
+      await submitAttempt(w.actors.internB, attempt.id);
+    }
+    const list = await listInternQuizzes(w.actors.internB, { limit: 100 });
+    expect(list.items.find((q) => q.id === hidden.id)!.attempts[0]!.percentage).toBeNull();
+    expect(list.items.find((q) => q.id === open.id)!.attempts[0]!.percentage).not.toBeNull();
   });
 
   it("does not show correct answers when the quiz does not allow it", async () => {

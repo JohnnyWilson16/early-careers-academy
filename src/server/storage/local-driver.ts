@@ -10,6 +10,7 @@ interface TokenPayload {
   op: "put" | "get";
   exp: number; // epoch seconds
   ct?: string; // content type (put)
+  sz?: number; // exact body size in bytes (put)
   fn?: string; // download file name (get)
 }
 
@@ -52,9 +53,9 @@ export class LocalStorageDriver implements StorageDriver {
     return resolved;
   }
 
-  async createUploadUrl(key: string, contentType: string, ttlSeconds: number): Promise<SignedUpload> {
+  async createUploadUrl(key: string, contentType: string, sizeBytes: number, ttlSeconds: number): Promise<SignedUpload> {
     const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
-    const token = this.sign({ k: key, op: "put", exp, ct: contentType });
+    const token = this.sign({ k: key, op: "put", exp, ct: contentType, sz: sizeBytes });
     return {
       url: `${this.appUrl}/api/v1/storage/local?token=${encodeURIComponent(token)}`,
       method: "PUT",

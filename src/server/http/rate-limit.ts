@@ -7,7 +7,7 @@ import { RateLimitError } from "@/server/errors/app-error";
  * Uses one atomic upsert (parameterized tagged template, no string concatenation).
  */
 export async function enforceRateLimit(key: string, max: number, windowSeconds: number) {
-  if (process.env.NODE_ENV === "test" || process.env.DISABLE_RATE_LIMIT === "true") return;
+  if (process.env.NODE_ENV === "test" || (process.env.DISABLE_RATE_LIMIT === "true" && process.env.NODE_ENV !== "production")) return;
   const now = Date.now();
   const windowStart = now - windowSeconds * 1000;
   const fullKey = `api:${key}`;

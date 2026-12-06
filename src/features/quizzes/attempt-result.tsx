@@ -29,6 +29,7 @@ export function AttemptResult({ result }: { result: Awaited<ReturnType<typeof ge
       {!result.resultReleased && (
         <Alert>{result.quiz.resultVisibility === "AFTER_CLOSE" ? "Your score is released after the quiz closes." : "Your trainer does not show scores for this quiz. Mentors can see your result."}</Alert>
       )}
+      {result.answersHeld && <Alert>The correct answers appear after your last attempt, or when the quiz closes.</Alert>}
       {result.questions && (
         <ol className="space-y-3">
           {result.questions.map((q, i) => {

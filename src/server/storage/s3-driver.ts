@@ -27,9 +27,11 @@ export class S3StorageDriver implements StorageDriver {
     this.signer = config.S3_PUBLIC_ENDPOINT ? make(config.S3_PUBLIC_ENDPOINT) : this.client;
   }
 
-  async createUploadUrl(key: string, contentType: string, ttlSeconds: number): Promise<SignedUpload> {
-    const command = new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType });
-    const url = await getSignedUrl(this.signer, command, { expiresIn: ttlSeconds });
+  async createUploadUrl(key: string, contentType: string, sizeBytes: number, ttlSeconds: number): Promise<SignedUpload> {
+    const command = new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: sizeBytes });
+    // The presigner signs only `host` by default. Signing these two headers makes storage reject
+    // a body with another type or size, so a caller cannot upload more than the size the server checked.
+    const url = await getSignedUrl(this.signer, command, { expiresIn: ttlSeconds, signableHeaders: new Set(["content-type", "content-length"]) });
     return {
       url,
       method: "PUT",

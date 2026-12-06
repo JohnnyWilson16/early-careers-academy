@@ -13,6 +13,10 @@ function createAuth() {
     baseURL: config.BETTER_AUTH_URL,
     secret: config.BETTER_AUTH_SECRET,
     trustedOrigins: [config.APP_URL],
+    // The app uses sign-in, sign-out and password reset only. Profile changes go through /api/v1/me, which validates them.
+    disabledPaths: ["/update-user", "/sign-up/email", "/change-email", "/delete-user", "/sign-in/social", "/link-social", "/unlink-account"],
+    // Reset tokens are stored as hashes, like invitation tokens, so a database read cannot take over an account.
+    verification: { storeIdentifier: "hashed" },
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     advanced: {
       database: { generateId: "uuid" },
@@ -28,6 +32,9 @@ function createAuth() {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, token }) => {
+        // Invited and deactivated users have no password to reset. A reset would also block the pending invitation.
+        const row = await prisma.user.findUnique({ where: { id: user.id }, select: { status: true } });
+        if (row?.status !== "ACTIVE") return;
         const url = `${config.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
         await sendEmailSafely({
           to: user.email,

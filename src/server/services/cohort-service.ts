@@ -136,6 +136,15 @@ export async function removeCohortMember(actor: Actor, cohortId: string, userId:
   return prisma.$transaction(async (tx) => {
     const result = await tx.cohortMember.deleteMany({ where: { cohortId, userId, ...(role ? { role } : {}) } });
     if (result.count === 0) throw new NotFoundError("Cohort member");
+    // A named evaluator who leaves the cohort's staff must lose access to its submissions.
+    // Administrators may evaluate without a membership, so their assignments stay.
+    const stillStaff = await tx.cohortMember.count({ where: { cohortId, userId, role: { in: ["MENTOR", "TRAINER"] } } });
+    if (stillStaff === 0) {
+      await tx.assignment.updateMany({
+        where: { cohortId, evaluatorId: userId, evaluator: { roles: { none: { role: { key: "ADMIN" } } } } },
+        data: { evaluatorId: null },
+      });
+    }
     await audit(tx, actor, "cohort.member_removed", "Cohort", cohortId, { userId, role: role ?? "ALL" });
     return { removed: result.count };
   });

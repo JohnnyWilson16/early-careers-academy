@@ -167,8 +167,8 @@ export async function listAssignments(actor: Actor, p: Pagination, filters: { co
   const rows = await prisma.assignment.findMany({
     where: {
       organizationId: actor.organizationId,
-      ...(scope === null ? {} : { cohortId: { in: scope } }),
-      ...(filters.cohortId ? { cohortId: filters.cohortId } : {}),
+      // Two conditions on the same column: a spread would let the filter overwrite the scope.
+      AND: [scope === null ? {} : { cohortId: { in: scope } }, filters.cohortId ? { cohortId: filters.cohortId } : {}],
       ...(filters.moduleId ? { moduleId: filters.moduleId } : {}),
     },
     orderBy: [{ dueAt: "desc" }, { id: "asc" }],
@@ -230,7 +230,7 @@ export async function requestReferenceUpload(actor: Actor, assignmentId: string,
   if (!kind) throw new ValidationError("This file type is not allowed.");
   if (file.sizeBytes > maxUploadBytes()) throw new ValidationError("The file is too large.");
   const key = `org/${actor.organizationId}/assignments/${assignmentId}/reference/${randomUUID()}.${extensionOf(file.fileName)}`;
-  const upload = await getStorage().createUploadUrl(key, file.mimeType, storageTtl());
+  const upload = await getStorage().createUploadUrl(key, file.mimeType, file.sizeBytes, storageTtl());
   return { key, upload };
 }
 

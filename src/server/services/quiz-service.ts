@@ -7,6 +7,7 @@ import { internModuleWhere, internScopeIds, loadModuleForManage, manageableProgr
 import { ForbiddenError, InvalidStateError, NotFoundError, ValidationError } from "@/server/errors/app-error";
 import { cursorArgs, toPage, type Pagination } from "@/server/http/pagination";
 import { audit } from "./audit-service";
+import { isResultReleased } from "./quiz-scoring";
 import { internIdsInCohorts, notifyUsers } from "./notification-service";
 
 export interface QuestionInput {
@@ -156,7 +157,15 @@ export async function listInternQuizzes(actor: Actor, p: Pagination, moduleId?: 
     },
     ...cursorArgs(p),
   });
-  return toPage(rows, p);
+  // The score follows the same release rule as the result page. A hidden score must not reach the browser.
+  const now = new Date();
+  const page = toPage(rows, p);
+  return {
+    ...page,
+    items: page.items.map((q) =>
+      isResultReleased(q.resultVisibility, q.availableUntil, now) ? q : { ...q, attempts: q.attempts.map((a) => ({ ...a, percentage: null })) },
+    ),
+  };
 }
 
 /** Staff list (manage or report scope) or intern list (published + accessible). */

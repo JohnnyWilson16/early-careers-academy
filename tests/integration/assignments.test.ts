@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/database/prisma";
-import { createAssignment, getAssignment, updateAssignment } from "@/server/services/assignment-service";
+import { createAssignment, getAssignment, listAssignments, updateAssignment } from "@/server/services/assignment-service";
+import { removeCohortMember } from "@/server/services/cohort-service";
 import { createSubmission, getSubmission, listSubmissions } from "@/server/services/submission-service";
 import { evaluateSubmission, startReview } from "@/server/services/evaluation-service";
 import { createWorld, publishedAssignment, type World } from "./helpers/world";
@@ -142,5 +143,39 @@ describe("evaluation", () => {
         allowText: true,
       }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("cohort scope on assignments", () => {
+  it("a cohort filter does not widen a trainer's scope", async () => {
+    const w2 = await createWorld();
+    await prisma.programCohort.create({ data: { programId: w2.program.id, cohortId: w2.cohortB.id } });
+    const other = await createAssignment(w2.actors.admin, {
+      moduleId: w2.module.id,
+      cohortId: w2.cohortB.id,
+      title: "Cohort B only",
+      instructions: "Private to cohort B.",
+      dueAt: new Date(Date.now() + 86_400_000),
+      maxMarks: 10,
+      allowText: true,
+    });
+    // The trainer trains cohort A only.
+    const asked = await listAssignments(w2.actors.trainer, page, { cohortId: w2.cohortB.id });
+    expect(asked.items.map((a) => a.id)).not.toContain(other.id);
+    expect(asked.items).toHaveLength(0);
+    // An administrator still filters by any cohort.
+    const admin = await listAssignments(w2.actors.admin, page, { cohortId: w2.cohortB.id });
+    expect(admin.items.map((a) => a.id)).toContain(other.id);
+  });
+
+  it("removing a staff member from the cohort ends their evaluator access", async () => {
+    const w2 = await createWorld();
+    const a = await publishedAssignment(w2, { evaluatorId: w2.actors.trainer.userId });
+    const s = await createSubmission(w2.actors.internA, a.id, { textResponse: "x", fileIds: [] });
+    await removeCohortMember(w2.actors.admin, w2.cohortA.id, w2.actors.trainer.userId);
+    await expect(getSubmission(w2.actors.trainer, s.id)).rejects.toMatchObject({ status: 404 });
+    await expect(evaluateSubmission(w2.actors.trainer, s.id, { decision: "ACCEPTED", score: 5, feedback: "ok" })).rejects.toMatchObject({ status: 404 });
+    // The assignment falls back to "any cohort mentor reviews".
+    await evaluateSubmission(w2.actors.mentor, s.id, { decision: "ACCEPTED", score: 5, feedback: "ok" });
   });
 });
