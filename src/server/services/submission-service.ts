@@ -189,11 +189,11 @@ export async function getSubmissionFileUrl(actor: Actor, submissionId: string, f
  */
 export async function listSubmissions(
   actor: Actor,
-  query: { status?: SubmissionStatus; cohortId?: string; assignmentId?: string; internId?: string; scope: "review" | "mine" | "all" },
+  query: { status?: SubmissionStatus; cohortId?: string; assignmentId?: string; internId?: string; scope: "review" | "mine" | "all"; waiting?: boolean },
   p: Pagination,
 ) {
   const filters: Prisma.AssignmentSubmissionWhereInput = {
-    ...(query.status ? { status: query.status } : {}),
+    ...(query.status ? { status: query.status } : query.waiting ? { status: { in: ["SUBMITTED", "UNDER_REVIEW"] } } : {}),
     ...(query.assignmentId ? { assignmentId: query.assignmentId } : {}),
   };
   let where: Prisma.AssignmentSubmissionWhereInput;

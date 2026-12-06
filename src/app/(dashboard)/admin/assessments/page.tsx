@@ -12,7 +12,7 @@ export default async function Page() {
   const [quizzes, assignments] = await Promise.all([listQuizzes(actor, { limit: 50 }), listAssignments(actor, { limit: 50 })]);
   return (
     <>
-      <PageHeader title="Assessments" description="All quizzes and assignments in the organization (latest 50 of each)." />
+      <PageHeader title="Assessments" description="The 50 newest quizzes and the 50 newest assignments. Create them from a module in a program." />
       <Section title="Quizzes">
         <StaffQuizTable quizzes={quizzes.items} basePath="/admin" />
       </Section>

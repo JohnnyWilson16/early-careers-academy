@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: PageProps<"/intern/assignme
           <TableHeader>
             <TableRow>
               <TableHead>Assignment</TableHead>
-              <TableHead>Module</TableHead>
+              <TableHead className="hidden sm:table-cell">Module</TableHead>
               <TableHead>Deadline</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: PageProps<"/intern/assignme
                       {a.title}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{a.module.title}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{a.module.title}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{formatDateTime(a.dueAt)}</TableCell>
                   <TableCell>
                     <StatusBadge status={latest?.status ?? "NOT_SUBMITTED"} />

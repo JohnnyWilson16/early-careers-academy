@@ -29,7 +29,7 @@ async function NotificationBell({ userId }: { userId: string }) {
 
 /** Authenticated application frame. `role` picks the sidebar for the area being viewed. */
 export async function AppShell({ actor, role, children }: { actor: Actor; role: RoleKey; children: React.ReactNode }) {
-  const items = NAV[role];
+  const groups = NAV[role];
   const org = await prisma.organization.findUnique({ where: { id: actor.organizationId }, select: { name: true } });
   const title = `${org?.name ?? "Training"} · ${ROLE_LABELS[role]}`;
   return (
@@ -38,13 +38,13 @@ export async function AppShell({ actor, role, children }: { actor: Actor; role: 
         Skip to content
       </a>
       <aside className="hidden w-60 shrink-0 border-r border-border bg-sidebar lg:block">
-        <div className="sticky top-0 flex h-screen flex-col gap-6 p-4">
+        <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-4">
           <Link href="/" className="px-2.5 pt-1">
             <span className="block text-sm font-semibold">{org?.name}</span>
-            <span className="block text-xs text-muted-foreground">Intern Training Portal</span>
+            <span className="block text-xs text-muted-foreground">Intern training</span>
           </Link>
           <Suspense>
-            <SidebarNav items={items} />
+            <SidebarNav groups={groups} />
           </Suspense>
         </div>
       </aside>
@@ -52,7 +52,7 @@ export async function AppShell({ actor, role, children }: { actor: Actor; role: 
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/95 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-2">
             <Suspense>
-              <MobileNav items={items} title={title} />
+              <MobileNav groups={groups} title={title} />
             </Suspense>
             <span className="text-sm text-muted-foreground lg:hidden">{org?.name}</span>
           </div>

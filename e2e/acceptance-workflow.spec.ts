@@ -240,6 +240,7 @@ test("14. Intern attempts and submits the quiz", async () => {
   await intern.goto("/intern/quizzes");
   await intern.getByRole("link", { name: QUIZ }).click();
   await intern.getByRole("button", { name: "Start quiz" }).click();
+  await intern.getByRole("button", { name: "Start the timer" }).click();
   await expect(intern.getByRole("timer")).toBeVisible();
 
   // Question order is fixed per attempt and may be shuffled, so answer by prompt.
@@ -253,8 +254,8 @@ test("14. Intern attempts and submits the quiz", async () => {
     await expect(intern.getByText("Saved", { exact: true })).toBeVisible();
     if (i === 0) await intern.getByRole("button", { name: "Next" }).click();
   }
-  intern.once("dialog", (d) => d.accept());
   await intern.getByRole("button", { name: "Submit quiz" }).click();
+  await intern.getByRole("button", { name: "Submit answers" }).click();
   await toast(intern, "Quiz submitted");
 });
 
@@ -312,7 +313,7 @@ test("18. Mentor opens the submission", async () => {
 });
 
 test("19. Mentor evaluates the work and gives feedback", async () => {
-  await mentor.getByLabel("Approve (accept)").check();
+  await mentor.getByLabel("Accept", { exact: true }).check();
   await mentor.getByLabel(/Score \(0–20\)/).fill("18");
   await mentor.getByLabel("Feedback").fill(FEEDBACK);
   await mentor.getByRole("button", { name: "Save evaluation" }).click();

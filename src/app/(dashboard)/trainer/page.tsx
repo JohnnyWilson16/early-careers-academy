@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/page-guard";
 import { getTrainerAnalytics } from "@/server/services/analytics-service";
-import { formatPercent } from "@/lib/utils/format";
+import { formatPercent, plural } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
-import { Stat, StatGrid } from "@/components/shared/stat";
+import { WorkItem, WorkList } from "@/components/shared/work-list";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
@@ -14,15 +14,35 @@ export const metadata = { title: "Trainer overview" };
 export default async function TrainerDashboard() {
   const actor = await requirePageActor("TRAINER");
   const d = await getTrainerAnalytics(actor);
+  const w = d.pendingWork;
+  const away = d.engagement.interns - d.engagement.activeThisWeek;
+  const quiet = w.draftQuizzes + w.draftAssignments + w.pendingReviews + away === 0;
   return (
     <>
-      <PageHeader title="Overview" description="Your cohorts, content and pending work." />
-      <StatGrid className="mb-8">
-        <Stat label="Assigned cohorts" value={d.cohorts.length} />
-        <Stat label="Engagement" value={`${d.engagement.activeThisWeek}/${d.engagement.interns}`} hint="Interns signed in during the last 7 days" />
-        <Stat label="Awaiting review" value={d.pendingWork.pendingReviews} hint="In your cohorts" />
-        <Stat label="Drafts" value={d.pendingWork.draftQuizzes + d.pendingWork.draftAssignments} hint={`${d.pendingWork.draftQuizzes} quizzes, ${d.pendingWork.draftAssignments} assignments`} />
-      </StatGrid>
+      <PageHeader title="Overview" description="Work that waits, then how your cohorts and content are doing." />
+      <Section title="Needs attention">
+        {quiet ? (
+          <EmptyState title="Nothing waits right now" description="Drafts to publish, submissions to review and interns who have not signed in appear here." />
+        ) : (
+          <WorkList label="Needs attention">
+            {w.draftQuizzes > 0 && <WorkItem href="/trainer/quizzes" title={`${plural(w.draftQuizzes, "quiz draft")} not published`} detail="Interns cannot see a draft." note="Quizzes" />}
+            {w.draftAssignments > 0 && (
+              <WorkItem href="/trainer/assignments" title={`${plural(w.draftAssignments, "assignment draft")} not published`} detail="Interns cannot see a draft." note="Assignments" />
+            )}
+            {w.pendingReviews > 0 && (
+              <WorkItem href="/trainer/submissions" title={`${plural(w.pendingReviews, "submission")} waiting for review`} detail="In your cohorts." note="Submissions" />
+            )}
+            {away > 0 && (
+              <WorkItem
+                href="/trainer/cohorts"
+                title={`${plural(away, "intern")} did not sign in during the last 7 days`}
+                detail={`${d.engagement.activeThisWeek} of ${d.engagement.interns} signed in.`}
+                note="My cohorts"
+              />
+            )}
+          </WorkList>
+        )}
+      </Section>
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="My cohorts">
           {d.cohorts.length === 0 ? (

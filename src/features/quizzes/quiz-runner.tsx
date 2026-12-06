@@ -1,11 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Clock } from "lucide-react";
 import { api, errorMessage } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
 
 interface Question {
@@ -18,7 +18,7 @@ interface Question {
 
 export interface RunnerAttempt {
   id: string;
-  quiz: { title: string };
+  quiz: { id: string; title: string };
   expiresAt: string;
   serverNow: string;
   questions: Question[];
@@ -31,16 +31,25 @@ function formatRemaining(ms: number) {
   return `${String(m).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Spoken once when the time left drops below each mark. */
+function timeNotice(ms: number) {
+  if (ms < 60_000) return "Less than 1 minute left.";
+  if (ms < 300_000) return "Less than 5 minutes left.";
+  return "";
+}
+
 /**
- * Quiz-taking UI. The server is the authority for time and scoring: the timer uses the server
+ * Quiz-taking screen. The server is the authority for time and scoring: the timer uses the server
  * clock offset, answers are saved to the server on each change, and a refresh restores state.
  */
 export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
   const router = useRouter();
+  const total = attempt.questions.length;
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[]>>(attempt.answers);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [offset] = useState(() => new Date(attempt.serverNow).getTime() - Date.now());
   const deadline = new Date(attempt.expiresAt).getTime();
   const [remaining, setRemaining] = useState(() => deadline - (Date.now() + offset));
@@ -54,6 +63,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
       try {
         await api(`/api/v1/quiz-attempts/${attempt.id}/submit`, { method: "POST" });
         toast.success(auto ? "Time is up. Your answers were submitted." : "Quiz submitted");
+        router.replace(`/intern/attempts/${attempt.id}`);
         router.refresh();
       } catch (err) {
         submittedRef.current = false;
@@ -91,99 +101,142 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
 
   const q = attempt.questions[index]!;
   const selected = answers[q.id] ?? [];
-  const answeredCount = attempt.questions.filter((x) => (answers[x.id] ?? []).length > 0).length;
+  const isAnswered = (x: Question) => (answers[x.id] ?? []).length > 0;
+  const unanswered = attempt.questions.map((x, i) => (isAnswered(x) ? 0 : i + 1)).filter(Boolean);
+  const last = index === total - 1;
   const lowTime = remaining < 60_000;
 
   return (
-    <div className="space-y-4">
-      <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
-        <div className="text-sm">
-          <span className="font-medium">{attempt.quiz.title}</span>
-          <span className="ml-2 text-muted-foreground">
-            {answeredCount}/{attempt.questions.length} answered
-          </span>
-          <span className="ml-2 text-xs text-muted-foreground" aria-live="polite">
-            {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "error" ? "Not saved" : ""}
-          </span>
-        </div>
-        <div className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-sm tabular-nums", lowTime ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-muted")} role="timer" aria-label="Time remaining">
-          <Clock className="size-4" aria-hidden /> {formatRemaining(remaining)}
-        </div>
-      </div>
-
-      <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
-        {attempt.questions.map((x, i) => {
-          const done = (answers[x.id] ?? []).length > 0;
-          return (
-            <button
-              key={x.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-current={i === index ? "step" : undefined}
-              aria-label={`Question ${i + 1}${done ? ", answered" : ""}`}
-              className={cn(
-                "size-8 rounded-md border text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                i === index ? "border-primary bg-primary text-primary-foreground" : done ? "border-primary/40 bg-primary/10 text-primary" : "border-border",
-              )}
-            >
-              {i + 1}
-            </button>
-          );
-        })}
-      </nav>
-
-      <Card>
-        <CardContent className="space-y-4 pt-5">
-          <fieldset>
-            <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Question {index + 1} of {attempt.questions.length} · {q.marks} {q.marks === 1 ? "mark" : "marks"} · {q.type === "SINGLE_CHOICE" ? "choose one" : "choose all that apply"}
-            </legend>
-            <p className="mb-4 whitespace-pre-wrap text-base">{q.prompt}</p>
-            <div className="space-y-2">
-              {q.options.map((o) => {
-                const checked = selected.includes(o.id);
-                const inputType = q.type === "SINGLE_CHOICE" ? "radio" : "checkbox";
-                return (
-                  <label key={o.id} className={cn("flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-sm transition-colors", checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")}>
-                    <input
-                      type={inputType}
-                      name={`q-${q.id}`}
-                      className="mt-0.5 size-4 accent-[var(--primary)]"
-                      checked={checked}
-                      disabled={submitting}
-                      onChange={(e) => {
-                        const next = q.type === "SINGLE_CHOICE" ? [o.id] : e.target.checked ? [...selected, o.id] : selected.filter((id) => id !== o.id);
-                        void save(q.id, next);
-                      }}
-                    />
-                    <span>{o.label}</span>
-                  </label>
-                );
-              })}
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-border bg-background">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold">{attempt.quiz.title}</h1>
+            <p className="text-sm text-muted-foreground">
+              {total - unanswered.length} of {total} answered
+              <span className="ml-2" aria-live="polite">
+                {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "error" ? "Not saved" : ""}
+              </span>
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <div role="timer" aria-label="Time remaining" className={cn("text-2xl font-semibold tabular-nums", lowTime && "text-destructive")}>
+              {formatRemaining(remaining)}
             </div>
-          </fieldset>
-        </CardContent>
-      </Card>
+            <p className={cn("text-xs", lowTime ? "font-medium text-destructive" : "text-muted-foreground")}>{lowTime ? "Less than 1 minute" : "Time left"}</p>
+          </div>
+        </div>
+        <p className="sr-only" aria-live="assertive">
+          {timeNotice(remaining)}
+        </p>
+      </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <Button variant="outline" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <nav aria-label="Questions" className="mb-6 flex flex-wrap gap-2">
+          {attempt.questions.map((x, i) => {
+            const done = isAnswered(x);
+            return (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-current={i === index ? "step" : undefined}
+                aria-label={`Question ${i + 1}, ${done ? "answered" : "not answered"}`}
+                className={cn(
+                  "size-11 rounded-md border text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  i === index ? "border-primary bg-primary text-primary-foreground" : done ? "border-primary/40 bg-primary/10 text-primary" : "border-input hover:bg-muted",
+                )}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </nav>
+
+        <fieldset>
+          <legend className="text-sm text-muted-foreground">
+            Question {index + 1} of {total} · {q.marks} {q.marks === 1 ? "mark" : "marks"} · {q.type === "SINGLE_CHOICE" ? "Choose one" : "Choose all that apply"}
+          </legend>
+          <p className="mb-5 mt-2 max-w-prose whitespace-pre-wrap text-lg font-medium">{q.prompt}</p>
+          <div className="space-y-2">
+            {q.options.map((o) => {
+              const checked = selected.includes(o.id);
+              return (
+                <label
+                  key={o.id}
+                  className={cn(
+                    "flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    checked ? "border-primary bg-primary/5" : "border-input hover:bg-muted/50",
+                  )}
+                >
+                  <input
+                    type={q.type === "SINGLE_CHOICE" ? "radio" : "checkbox"}
+                    name={`q-${q.id}`}
+                    className="size-4 shrink-0 focus-visible:outline-none"
+                    checked={checked}
+                    disabled={submitting}
+                    onChange={(e) => {
+                      const next = q.type === "SINGLE_CHOICE" ? [o.id] : e.target.checked ? [...selected, o.id] : selected.filter((id) => id !== o.id);
+                      void save(q.id, next);
+                    }}
+                  />
+                  <span>{o.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <Button variant="outline" size="lg" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
             Previous
           </Button>
-          <Button variant="outline" disabled={index === attempt.questions.length - 1} onClick={() => setIndex((i) => i + 1)}>
-            Next
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button variant={last ? "default" : "ghost"} size="lg" disabled={submitting} onClick={() => setConfirming(true)}>
+              {submitting ? "Submitting…" : "Submit quiz"}
+            </Button>
+            {!last && (
+              <Button size="lg" onClick={() => setIndex((i) => i + 1)}>
+                Next
+              </Button>
+            )}
+          </div>
         </div>
-        <Button
-          disabled={submitting}
-          onClick={() => {
-            const unanswered = attempt.questions.length - answeredCount;
-            if (window.confirm(unanswered ? `${unanswered} question(s) have no answer. Submit anyway?` : "Submit your answers? You cannot change them afterwards.")) void submit();
-          }}
-        >
-          {submitting ? "Submitting…" : "Submit quiz"}
-        </Button>
-      </div>
+      </main>
+
+      <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-sm text-muted-foreground sm:px-6">
+        <Link href={`/intern/quizzes/${attempt.quiz.id}`} className="underline underline-offset-4 hover:text-foreground">
+          Leave the quiz
+        </Link>
+        . Your answers stay saved and the timer keeps running.
+      </footer>
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit your answers?</DialogTitle>
+            <DialogDescription>
+              {unanswered.length === 0
+                ? "You answered every question. You cannot change your answers after you submit."
+                : `${unanswered.length === 1 ? "Question" : "Questions"} ${unanswered.join(", ")} ${unanswered.length === 1 ? "has" : "have"} no answer and will score 0. You cannot change your answers after you submit.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep working</Button>
+            </DialogClose>
+            <Button
+              disabled={submitting}
+              onClick={() => {
+                setConfirming(false);
+                void submit();
+              }}
+            >
+              Submit answers
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

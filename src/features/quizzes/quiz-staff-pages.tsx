@@ -95,7 +95,7 @@ export async function QuizDetailPage({ actor, basePath, quizId }: { actor: Actor
         }}
       />
       <div className="mt-10">
-        <Section title="Results" description={`Submitted attempts in your scope. Pass mark ${quiz.passingPercent}%.`}>
+        <Section title="Results" description={`Submitted attempts from your interns. Pass mark ${quiz.passingPercent}%.`}>
           {results.items.length === 0 ? (
             <EmptyState title="No submitted attempts yet" />
           ) : (

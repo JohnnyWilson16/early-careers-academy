@@ -6,5 +6,5 @@ export const metadata = { title: "Submission" };
 export default async function Page({ params }: PageProps<"/mentor/reviews/[id]">) {
   const actor = await requirePageActor("MENTOR");
   const { id } = await params;
-  return <SubmissionReviewPage actor={actor} backHref="/mentor/reviews" submissionId={id} />;
+  return <SubmissionReviewPage actor={actor} backHref="/mentor/reviews" backLabel="Review queue" submissionId={id} />;
 }

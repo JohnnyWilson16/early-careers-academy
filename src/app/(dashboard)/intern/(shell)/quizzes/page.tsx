@@ -25,9 +25,9 @@ export default async function Page({ searchParams }: PageProps<"/intern/quizzes"
           <TableHeader>
             <TableRow>
               <TableHead>Quiz</TableHead>
-              <TableHead>Module</TableHead>
-              <TableHead>Closes</TableHead>
-              <TableHead className="text-right">Attempts</TableHead>
+              <TableHead className="hidden sm:table-cell">Module</TableHead>
+              <TableHead className="hidden sm:table-cell">Closes</TableHead>
+              <TableHead className="hidden sm:table-cell text-right">Attempts</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -41,10 +41,13 @@ export default async function Page({ searchParams }: PageProps<"/intern/quizzes"
                     <Link href={`/intern/quizzes/${q.id}`} className="font-medium hover:underline">
                       {q.title}
                     </Link>
+                    <div className="text-xs text-muted-foreground sm:hidden">
+                      {q.attempts.length} of {q.maxAttempts} attempts used
+                    </div>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{q.module.title}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDateTime(q.availableUntil)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{q.module.title}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{formatDateTime(q.availableUntil)}</TableCell>
+                  <TableCell className="hidden sm:table-cell text-right tabular-nums">
                     {q.attempts.length}/{q.maxAttempts}
                   </TableCell>
                   <TableCell>

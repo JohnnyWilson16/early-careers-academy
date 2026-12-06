@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: PageProps<"/admin/audit-log
   const logs = await listAuditLogs(actor, pageParams(sp, 50), { action: sp.action?.slice(0, 60) || undefined, entityType: sp.entityType?.slice(0, 60) || undefined });
   return (
     <>
-      <PageHeader title="Audit log" description="Append-only record of sensitive actions." back={{ href: "/admin/settings", label: "Settings" }} />
+      <PageHeader title="Audit log" description="A permanent record of sign-ins, role changes, publishing and grading." back={{ href: "/admin/settings", label: "Settings" }} />
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         <Input name="action" placeholder="Action, e.g. submission.evaluated" defaultValue={sp.action ?? ""} className="max-w-xs" aria-label="Filter by action" />
         <Input name="entityType" placeholder="Entity, e.g. User" defaultValue={sp.entityType ?? ""} className="max-w-48" aria-label="Filter by entity type" />

@@ -36,14 +36,14 @@ export default async function Page({ params }: PageProps<"/intern/quizzes/[id]">
       <div className="mb-8">
         {quiz.inProgressAttemptId ? (
           <Button size="lg" asChild>
-            <Link href={`/intern/attempts/${quiz.inProgressAttemptId}`}>Resume attempt</Link>
+            <Link href={`/intern/attempts/${quiz.inProgressAttemptId}/take`}>Resume attempt</Link>
           </Button>
         ) : !quiz.isOpen ? (
           <Alert variant="warning">{quiz.availableFrom && quiz.availableFrom > new Date() ? `This quiz opens ${formatDateTime(quiz.availableFrom)}.` : "This quiz is closed."}</Alert>
         ) : quiz.attemptsRemaining === 0 ? (
           <Alert>You have used all attempts for this quiz.</Alert>
         ) : (
-          <StartQuizButton quizId={quiz.id} label={finished.length ? "Start new attempt" : "Start quiz"} />
+          <StartQuizButton quizId={quiz.id} label={finished.length ? "Start new attempt" : "Start quiz"} timeLimitMinutes={quiz.timeLimitMinutes} attemptsRemaining={quiz.attemptsRemaining} />
         )}
       </div>
       {finished.length > 0 && (

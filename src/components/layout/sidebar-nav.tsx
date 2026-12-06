@@ -1,80 +1,45 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import {
-  BarChart3,
-  BookOpen,
-  ClipboardCheck,
-  FileText,
-  GraduationCap,
-  History,
-  Inbox,
-  LayoutDashboard,
-  ListChecks,
-  Megaphone,
-  Presentation,
-  Settings,
-  User,
-  UserCheck,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
-import type { NavItem } from "./nav-config";
+import type { NavGroup } from "./nav-config";
 
-const ICONS: Record<string, LucideIcon> = {
-  "layout-dashboard": LayoutDashboard,
-  "graduation-cap": GraduationCap,
-  presentation: Presentation,
-  "user-check": UserCheck,
-  users: Users,
-  "book-open": BookOpen,
-  "clipboard-check": ClipboardCheck,
-  inbox: Inbox,
-  "bar-chart": BarChart3,
-  megaphone: Megaphone,
-  settings: Settings,
-  "file-text": FileText,
-  "list-checks": ListChecks,
-  history: History,
-  user: User,
-};
+const ROOTS = ["/admin", "/trainer", "/mentor", "/intern"];
 
-function isActive(item: NavItem, pathname: string, search: URLSearchParams, roots: string[]) {
-  const [path, query] = item.href.split("?");
-  if (query) {
-    const [k, v] = query.split("=");
-    return pathname.startsWith(path!) && search.get(k!) === v;
-  }
-  if (roots.includes(path!)) return pathname === path;
-  return pathname === path || pathname.startsWith(`${path}/`);
+function isActive(href: string, pathname: string) {
+  if (ROOTS.includes(href)) return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+export function SidebarNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const search = useSearchParams();
-  const roots = ["/admin", "/trainer", "/mentor", "/intern"];
   return (
-    <nav aria-label="Main" className="flex flex-col gap-0.5">
-      {items.map((item) => {
-        const Icon = ICONS[item.icon] ?? LayoutDashboard;
-        const active = isActive(item, pathname, search, roots);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              active && "bg-muted font-medium text-foreground",
-            )}
-          >
-            <Icon className="size-4" aria-hidden />
-            {item.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Main" className="flex flex-col gap-5">
+      {groups.map((group, i) => (
+        <div key={group.label ?? i} role="group" aria-label={group.label}>
+          {group.label && <p className="mb-1 px-2.5 text-xs text-muted-foreground">{group.label}</p>}
+          <ul className="flex flex-col gap-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item.href, pathname);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-9 items-center rounded-md px-2.5 text-sm text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                      active && "bg-muted font-medium text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

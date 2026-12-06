@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatPercent } from "@/lib/utils/format";
+import { formatPercent, formatWeekOf } from "@/lib/utils/format";
 
 export interface CohortRow {
   id: string;
@@ -12,6 +12,8 @@ export interface CohortRow {
   averageQuiz: number | null;
   averageAssignment: number | null;
   pendingEvaluations: number;
+  startDate?: Date;
+  endDate?: Date;
 }
 
 export function CohortProgressTable({ rows, hrefBase }: { rows: CohortRow[]; hrefBase: string }) {
@@ -35,6 +37,7 @@ export function CohortProgressTable({ rows, hrefBase }: { rows: CohortRow[]; hre
               <Link href={`${hrefBase}/${c.id}`} className="font-medium hover:underline">
                 {c.name}
               </Link>
+              {c.startDate && c.endDate && <div className="text-xs text-muted-foreground">{formatWeekOf(c.startDate, c.endDate)}</div>}
             </TableCell>
             <TableCell className="text-right tabular-nums">{c.internCount}</TableCell>
             <TableCell>

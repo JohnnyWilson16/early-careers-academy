@@ -37,3 +37,24 @@ export function humanize(value: string): string {
     .map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(" ");
 }
+
+const DAY = 86_400_000;
+
+/** "today", "1 day", "5 days": whole days between two instants, for waiting times and deadlines. */
+export function formatDays(from: Date, to: Date): string {
+  const days = Math.floor(Math.abs(to.getTime() - from.getTime()) / DAY);
+  return days === 0 ? "today" : days === 1 ? "1 day" : `${days} days`;
+}
+
+/** "Week 2 of 6" for a dated period, or when it starts or ended. */
+export function formatWeekOf(start: Date, end: Date, now = new Date()): string {
+  if (now < start) return `Starts ${formatDate(start)}`;
+  if (now > end) return `Ended ${formatDate(end)}`;
+  const total = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (7 * DAY)));
+  const week = Math.min(total, Math.floor((now.getTime() - start.getTime()) / (7 * DAY)) + 1);
+  return `Week ${week} of ${total}`;
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
