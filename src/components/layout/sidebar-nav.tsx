@@ -16,7 +16,7 @@ export function SidebarNav({ groups, onNavigate }: { groups: NavGroup[]; onNavig
   return (
     <nav aria-label="Main" className="flex flex-col gap-5">
       {groups.map((group, i) => (
-        <div key={group.label ?? i} role="group" aria-label={group.label}>
+        <div key={group.label ?? i}>
           {group.label && <p className="mb-1 px-2.5 text-xs text-muted-foreground">{group.label}</p>}
           <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
