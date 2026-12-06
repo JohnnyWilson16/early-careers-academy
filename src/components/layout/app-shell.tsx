@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { prisma } from "@/lib/database/prisma";
@@ -40,6 +41,7 @@ export async function AppShell({ actor, role, children }: { actor: Actor; role: 
       <aside className="hidden w-60 shrink-0 border-r border-border bg-sidebar lg:block">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-4">
           <Link href="/" className="px-2.5 pt-1">
+            <Image src="/merro-logo.png" alt="Merro" width={695} height={91} priority className="mb-3 h-5 w-auto" />
             <span className="block text-sm font-semibold">{org?.name}</span>
             <span className="block text-xs text-muted-foreground">Intern training</span>
           </Link>
@@ -54,7 +56,9 @@ export async function AppShell({ actor, role, children }: { actor: Actor; role: 
             <Suspense>
               <MobileNav groups={groups} title={title} />
             </Suspense>
-            <span className="text-sm text-muted-foreground lg:hidden">{org?.name}</span>
+            <Link href="/" className="lg:hidden">
+              <Image src="/merro-logo.png" alt="Merro" width={695} height={91} priority className="h-4 w-auto" />
+            </Link>
           </div>
           <div className="flex items-center gap-1">
             <NotificationBell userId={actor.userId} />

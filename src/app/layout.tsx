@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Newsreader } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   description: "Internal platform to train, mentor and evaluate interns.",
   robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { colorScheme: "light", themeColor: "#fbfcfd" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
