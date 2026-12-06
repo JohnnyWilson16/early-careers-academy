@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { prisma } from "@/lib/database/prisma";
@@ -9,9 +8,15 @@ import { NAV } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
 import { MobileNav } from "./mobile-nav";
 import { UserMenu } from "./user-menu";
+import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
+import { cookies } from "next/headers";
+import { THEME_COOKIE } from "@/lib/theme";
 
 async function NotificationBell({ userId }: { userId: string }) {
-  const unread = await prisma.notification.count({ where: { userId, readAt: null } });
+  const unread = await prisma.notification.count({
+    where: { userId, readAt: null },
+  });
   return (
     <Link
       href="/notifications"
@@ -29,21 +34,39 @@ async function NotificationBell({ userId }: { userId: string }) {
 }
 
 /** Authenticated application frame. `role` picks the sidebar for the area being viewed. */
-export async function AppShell({ actor, role, children }: { actor: Actor; role: RoleKey; children: React.ReactNode }) {
+export async function AppShell({
+  actor,
+  role,
+  children,
+}: {
+  actor: Actor;
+  role: RoleKey;
+  children: React.ReactNode;
+}) {
   const groups = NAV[role];
-  const org = await prisma.organization.findUnique({ where: { id: actor.organizationId }, select: { name: true } });
+  const theme =
+    (await cookies()).get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
+  const org = await prisma.organization.findUnique({
+    where: { id: actor.organizationId },
+    select: { name: true },
+  });
   const title = `${org?.name ?? "Training"}, ${ROLE_LABELS[role]}`;
   return (
     <div className="flex min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2"
+      >
         Skip to content
       </a>
       <aside className="hidden w-60 shrink-0 border-r border-border bg-sidebar lg:block">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-4">
           <Link href="/" className="px-2.5 pt-1">
-            <Image src="/merro-logo.png" alt="Merro" width={695} height={91} priority className="mb-3 h-5 w-auto" />
+            <Logo className="mb-3 h-5" />
             <span className="block text-sm font-semibold">{org?.name}</span>
-            <span className="block text-xs text-muted-foreground">Intern training</span>
+            <span className="block text-xs text-muted-foreground">
+              Intern training
+            </span>
           </Link>
           <Suspense>
             <SidebarNav groups={groups} />
@@ -57,15 +80,23 @@ export async function AppShell({ actor, role, children }: { actor: Actor; role: 
               <MobileNav groups={groups} title={title} />
             </Suspense>
             <Link href="/" className="lg:hidden">
-              <Image src="/merro-logo.png" alt="Merro" width={695} height={91} priority className="h-4 w-auto" />
+              <Logo className="h-4" />
             </Link>
           </div>
           <div className="flex items-center gap-1">
+            <ThemeToggle initial={theme} />
             <NotificationBell userId={actor.userId} />
-            <UserMenu name={actor.name} email={actor.email} roleLabel={ROLE_LABELS[role]} />
+            <UserMenu
+              name={actor.name}
+              email={actor.email}
+              roleLabel={ROLE_LABELS[role]}
+            />
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main
+          id="main"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:py-8"
+        >
           {children}
         </main>
       </div>

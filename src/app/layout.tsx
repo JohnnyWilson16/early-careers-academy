@@ -1,5 +1,7 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Next, Newsreader } from "next/font/google";
+import { cookies } from "next/headers";
+import { THEME_COOKIE } from "@/lib/theme";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -12,11 +14,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { colorScheme: "light", themeColor: "#fbfcfd" };
-
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const dark = (await cookies()).get(THEME_COOKIE)?.value === "dark";
   return (
-    <html lang="en" className={`${ui.variable} ${voice.variable}`}>
+    <html lang="en" className={`${ui.variable} ${voice.variable}${dark ? " dark" : ""}`}>
       <body className="min-h-screen">
         {children}
         <Toaster />
