@@ -135,7 +135,7 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
         title={`${s.intern.name}: ${s.assignment.title}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={s.status} /> Version {s.version} · submitted {formatDateTime(s.submittedAt)}
+            <StatusBadge status={s.status} /> Version {s.version}, submitted {formatDateTime(s.submittedAt)}
             {s.isLate && <Badge variant="warning">Late (deadline {formatDateTime(s.assignment.dueAt)})</Badge>}
           </span>
         }
@@ -148,9 +148,9 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
               <CardTitle>Submitted work</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {s.textResponse && <PlainText text={s.textResponse} className="rounded-md bg-muted/40 p-3" />}
+              {s.textResponse && <PlainText text={s.textResponse} voice className="text-base" />}
               {s.url && (
-                <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-sm link">
                   <ExternalLink className="size-4" /> {s.url}
                 </a>
               )}
@@ -169,7 +169,7 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
             </CardContent>
           </Card>
           <Section title="Assignment instructions">
-            <PlainText text={s.assignment.instructions} className="text-muted-foreground" />
+            <PlainText text={s.assignment.instructions} voice />
           </Section>
           <Section title="Version history">
             <ol className="space-y-3">
@@ -181,14 +181,14 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
                     {h.isLate && <Badge variant="warning">Late</Badge>}
                     <span className="text-muted-foreground">{formatDateTime(h.submittedAt)}</span>
                     {h.id !== s.id && (
-                      <Link href={`${backHref}/${h.id}`} className="text-primary hover:underline">
+                      <Link href={`${backHref}/${h.id}`} className="link">
                         Open
                       </Link>
                     )}
                   </div>
                   {h.evaluation && (
                     <div className="mt-2 text-muted-foreground">
-                      {h.evaluation.evaluator.name}: {h.evaluation.score != null ? `${h.evaluation.score}/${s.assignment.maxMarks} · ` : ""}
+                      {h.evaluation.evaluator.name}: {h.evaluation.score != null ? `${h.evaluation.score}/${s.assignment.maxMarks}. ` : ""}
                       <PlainText text={h.evaluation.feedback} className="inline" />
                     </div>
                   )}
@@ -208,12 +208,12 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
                   <StatusBadge status={s.evaluation.decision} /> by {s.evaluation.evaluator.name} on {formatDateTime(s.evaluation.evaluatedAt)}
                 </p>
                 {s.evaluation.score != null && (
-                  <p className="text-2xl font-semibold tabular-nums">
+                  <p className="text-2xl font-semibold tabular-nums text-mark">
                     {s.evaluation.score}
                     <span className="text-base text-muted-foreground">/{s.assignment.maxMarks}</span>
                   </p>
                 )}
-                <PlainText text={s.evaluation.feedback} />
+                <PlainText text={s.evaluation.feedback} voice className="text-base" />
               </CardContent>
             </Card>
           ) : s.permissions.canEvaluate ? (

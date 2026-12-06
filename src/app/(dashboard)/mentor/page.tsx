@@ -5,6 +5,7 @@ import { formatDays, formatPercent, plural } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WorkItem, WorkList } from "@/components/shared/work-list";
+import { WeekRuler } from "@/components/shared/week-ruler";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -40,7 +41,7 @@ export default async function MentorDashboard() {
                 key={s.id}
                 href={`/mentor/reviews/${s.id}`}
                 title={`${s.intern.name}: ${s.assignment.title}`}
-                detail={[s.status === "UNDER_REVIEW" ? "You started this review" : "Not started", s.isLate ? "submitted late" : null].filter(Boolean).join(" · ")}
+                detail={[s.status === "UNDER_REVIEW" ? "You started this review" : "Not started", s.isLate ? "submitted late" : null].filter(Boolean).join(", ")}
                 note={`Waiting ${formatDays(s.submittedAt, now)}`}
               />
             ))}
@@ -53,6 +54,15 @@ export default async function MentorDashboard() {
           </p>
         )}
       </Section>
+      {d.cohorts.length > 0 && (
+        <Section title="Your cohorts">
+          <div className="space-y-6">
+            {d.cohorts.map((c) => (
+              <WeekRuler key={c.id} name={c.name} start={c.startDate} end={c.endDate} />
+            ))}
+          </div>
+        </Section>
+      )}
       <Section title="Interns who may need support" description="Completion below 50% or quiz average below 50%.">
         {support.length === 0 ? (
           <EmptyState title="No interns flagged" description="Everyone is above the support thresholds." />

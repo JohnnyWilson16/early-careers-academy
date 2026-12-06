@@ -31,7 +31,7 @@ async function NotificationBell({ userId }: { userId: string }) {
 export async function AppShell({ actor, role, children }: { actor: Actor; role: RoleKey; children: React.ReactNode }) {
   const groups = NAV[role];
   const org = await prisma.organization.findUnique({ where: { id: actor.organizationId }, select: { name: true } });
-  const title = `${org?.name ?? "Training"} · ${ROLE_LABELS[role]}`;
+  const title = `${org?.name ?? "Training"}, ${ROLE_LABELS[role]}`;
   return (
     <div className="flex min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2">

@@ -202,7 +202,7 @@ export async function getInternDashboard(actor: Actor) {
   const now = new Date();
   const cohorts = await cohortIdsForUser(actor.userId, ["INTERN"]);
   const moduleWhere = await internModuleWhere(actor);
-  const [assignments, quizzes, feedback, recentAttempts, inProgressAttempt] = await Promise.all([
+  const [assignments, quizzes, feedback, recentAttempts, inProgressAttempt, myCohorts] = await Promise.all([
     prisma.assignment.findMany({
       where: { status: "PUBLISHED", cohortId: { in: cohorts }, module: { isPublished: true, program: { status: "PUBLISHED" } } },
       orderBy: { dueAt: "asc" },
@@ -249,6 +249,7 @@ export async function getInternDashboard(actor: Actor) {
       orderBy: { expiresAt: "asc" },
       select: { id: true, expiresAt: true, quiz: { select: { title: true } } },
     }),
+    prisma.cohort.findMany({ where: { id: { in: cohorts }, status: "ACTIVE" }, select: { id: true, name: true, startDate: true, endDate: true }, orderBy: { startDate: "asc" } }),
   ]);
   const pendingAssignments = assignments.filter(
     (a) => (a.submissions.length === 0 || a.submissions[0]!.status === "REVISION_REQUESTED") && (a.dueAt > now || a.allowLateSubmissions),
@@ -263,6 +264,7 @@ export async function getInternDashboard(actor: Actor) {
   return {
     progress,
     inProgressAttempt,
+    cohorts: myCohorts,
     upcomingDeadlines,
     pendingAssignments: pendingAssignments.map(({ submissions, ...a }) => ({ ...a, status: submissions[0]?.status ?? "NOT_SUBMITTED" })),
     pendingQuizzes: pendingQuizzes.map(({ attempts, ...q }) => ({ ...q, attemptsUsed: attempts.length })),
@@ -280,7 +282,7 @@ export async function getTrainerAnalytics(actor: Actor) {
   const cohortIds = isAdmin(actor) ? null : await cohortIdsForUser(actor.userId, ["TRAINER"]);
   const cohorts = await prisma.cohort.findMany({
     where: { organizationId: actor.organizationId, ...(cohortIds ? { id: { in: cohortIds } } : {}) },
-    select: { id: true, name: true, status: true },
+    select: { id: true, name: true, status: true, startDate: true, endDate: true },
     orderBy: { name: "asc" },
     take: 50,
   });
@@ -344,7 +346,7 @@ export async function getMentorAnalytics(actor: Actor) {
   const mentorCohorts = await cohortIdsForUser(actor.userId, ["MENTOR"]);
   const internRows = await prisma.cohortMember.findMany({
     where: { cohortId: { in: cohortIds }, role: "INTERN" },
-    select: { userId: true, cohort: { select: { id: true, name: true } }, user: { select: { name: true, email: true } } },
+    select: { userId: true, cohort: { select: { id: true, name: true, startDate: true, endDate: true, status: true } }, user: { select: { name: true, email: true } } },
   });
   const internIds = [...new Set(internRows.map((r) => r.userId))];
   const progress = await computeProgressForInterns(actor.organizationId, internIds);
@@ -365,7 +367,7 @@ export async function getMentorAnalytics(actor: Actor) {
     return { id, name: row.user.name, email: row.user.email, cohort: row.cohort, completion: p.completion, quizAverage: p.quizAverage, assignmentAverage: p.assignmentAverage, needsSupport };
   });
   interns.sort((a, b) => Number(b.needsSupport) - Number(a.needsSupport) || a.completion - b.completion);
-  return { totals: { interns: interns.length, pendingReviews, revisionRequests, evaluatedThisWeek }, interns, queue };
+  return { totals: { interns: interns.length, pendingReviews, revisionRequests, evaluatedThisWeek }, interns, queue, cohorts: [...new Map(internRows.map((r) => [r.cohort.id, r.cohort])).values()].filter((c) => c.status === "ACTIVE") };
 }
 
 /** CSV export of a cohort report. Requires `reports:export` and is audited. */

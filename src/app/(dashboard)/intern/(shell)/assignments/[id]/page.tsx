@@ -29,7 +29,7 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
         title={a.title}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            {a.module.program.title} / {a.module.title} · due {formatDateTime(a.dueAt)} · {a.maxMarks} marks · submit as {formats}
+            {a.module.title}. Due {formatDateTime(a.dueAt)}. {a.maxMarks} marks. Submit as {formats}.
             {a.pastDue && <Badge variant="warning">Deadline passed</Badge>}
           </span>
         }
@@ -38,7 +38,7 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="space-y-6">
           <Section title="Instructions">
-            <PlainText text={a.instructions} />
+            <PlainText text={a.instructions} voice />
           </Section>
           {refs.length > 0 && (
             <Section title="Reference files">
@@ -56,19 +56,19 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
           )}
           {latest?.evaluation && (
             <Section title={`Feedback from ${latest.evaluation.evaluator.name}`}>
-              <figure className="rounded-lg border border-border p-5">
+              <figure className="rounded-sheet border border-border bg-card p-5">
                 <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <StatusBadge status={latest.status} /> {formatDateTime(latest.evaluation.evaluatedAt)}
                   </span>
                   {latest.evaluation.score != null && (
-                    <span className="text-2xl font-semibold tabular-nums">
+                    <span className="text-2xl font-semibold tabular-nums text-mark">
                       {latest.evaluation.score}/{a.maxMarks}
                     </span>
                   )}
                 </figcaption>
                 <blockquote>
-                  <PlainText text={latest.evaluation.feedback} className="max-w-prose text-base!" />
+                  <PlainText text={latest.evaluation.feedback} voice />
                 </blockquote>
               </figure>
             </Section>
@@ -113,7 +113,7 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
                       <p className="text-xs text-muted-foreground">Submitted {formatDateTime(s.submittedAt)}</p>
                       {s.textResponse && <PlainText text={s.textResponse} className="rounded bg-muted/40 p-2" />}
                       {s.url && (
-                        <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="block truncate text-primary hover:underline">
+                        <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="block truncate link">
                           {s.url}
                         </a>
                       )}
@@ -121,14 +121,14 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
                       {s.evaluation && s.id !== latest?.id && (
                         <div className="rounded-md bg-muted/50 p-3">
                           <p className="text-xs text-muted-foreground">
-                            Feedback from {s.evaluation.evaluator.name} · {formatDateTime(s.evaluation.evaluatedAt)}
+                            Feedback from {s.evaluation.evaluator.name}, {formatDateTime(s.evaluation.evaluatedAt)}
                           </p>
                           {s.evaluation.score != null && (
-                            <p className="font-semibold tabular-nums">
+                            <p className="font-semibold tabular-nums text-mark">
                               {s.evaluation.score}/{a.maxMarks}
                             </p>
                           )}
-                          <PlainText text={s.evaluation.feedback} />
+                          <PlainText text={s.evaluation.feedback} voice className="text-base" />
                         </div>
                       )}
                     </li>

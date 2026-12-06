@@ -49,7 +49,7 @@ export default async function Page({ searchParams }: PageProps<"/trainer/materia
                   <Link href={`/trainer/programs/${m.module.program.id}`} className="font-medium hover:underline">
                     {m.title}
                   </Link>
-                  {m.fileName && <div className="text-xs text-muted-foreground">{m.fileName} · {formatBytes(m.sizeBytes)}</div>}
+                  {m.fileName && <div className="text-xs text-muted-foreground">{m.fileName}, {formatBytes(m.sizeBytes)}</div>}
                 </TableCell>
                 <TableCell>
                   <Badge variant="neutral">{humanize(m.type)}</Badge>

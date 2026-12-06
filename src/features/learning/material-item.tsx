@@ -34,7 +34,7 @@ export function MaterialItem({ material }: { material: InternMaterial }) {
             <p className="font-medium">{material.title}</p>
             <p className="text-xs text-muted-foreground">
               {humanize(material.type)}
-              {material.fileName ? ` · ${material.fileName} · ${formatBytes(material.sizeBytes)}` : ""}
+              {material.fileName ? `, ${material.fileName}, ${formatBytes(material.sizeBytes)}` : ""}
             </p>
             {material.description && <p className="mt-1 text-sm text-muted-foreground">{material.description}</p>}
           </div>

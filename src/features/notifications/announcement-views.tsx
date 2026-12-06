@@ -15,9 +15,9 @@ export function AnnouncementList({ items }: { items: Awaited<ReturnType<typeof l
             <Badge variant="neutral">{a.cohort ? a.cohort.name : "Everyone"}</Badge>
           </div>
           <p className="mb-2 text-xs text-muted-foreground">
-            {a.author.name} · {formatDateTime(a.createdAt)}
+            {a.author.name}, {formatDateTime(a.createdAt)}
           </p>
-          <PlainText text={a.body} />
+          <PlainText text={a.body} voice className="text-base" />
         </li>
       ))}
     </ul>

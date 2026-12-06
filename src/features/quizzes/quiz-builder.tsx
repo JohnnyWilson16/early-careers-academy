@@ -231,7 +231,7 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">
-            Questions ({questions.fields.length}) · Total marks {total}
+            Questions ({questions.fields.length}), total marks {total}
           </h2>
         </div>
         {locked && <Alert variant="warning" className="mb-3">Interns have started this quiz. Questions are locked to protect results. You can still change settings.</Alert>}

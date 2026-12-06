@@ -96,8 +96,8 @@ export async function AssignmentDetailPage({ actor, basePath, assignmentId, revi
         title={a.title}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={a.status} /> {a.cohort.name} · due {formatDateTime(a.dueAt)} · {a.maxMarks} marks
-            {a.evaluator ? ` · evaluator: ${a.evaluator.name}` : " · any cohort mentor reviews"}
+            <StatusBadge status={a.status} /> {a.cohort.name}. Due {formatDateTime(a.dueAt)}. {a.maxMarks} marks.
+            {a.evaluator ? ` ${a.evaluator.name} reviews.` : " Any cohort mentor reviews."}
           </span>
         }
         back={{ href: `${basePath}/programs/${full.module.programId}`, label: "Program" }}
@@ -153,7 +153,7 @@ export async function AssignmentDetailPage({ actor, basePath, assignmentId, revi
         </Section>
       ) : (
         <Section title="Instructions">
-          <PlainText text={a.instructions} />
+          <PlainText text={a.instructions} voice />
         </Section>
       )}
     </>

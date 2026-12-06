@@ -52,7 +52,7 @@ export default async function AdminDashboard() {
       <Section
         title="Organisation"
         actions={
-          <Link href="/admin/analytics" className="text-sm text-primary hover:underline">
+          <Link href="/admin/analytics" className="text-sm link">
             All reports
           </Link>
         }

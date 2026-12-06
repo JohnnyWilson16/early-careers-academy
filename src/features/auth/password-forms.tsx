@@ -31,7 +31,7 @@ export function ForgotPasswordForm() {
     return (
       <div className="space-y-4">
         <Alert>If an active account uses this email, a reset link is on its way. The link expires in 1 hour.</Alert>
-        <Link href="/login" className="text-sm text-primary hover:underline">
+        <Link href="/login" className="text-sm link">
           Back to sign in
         </Link>
       </div>

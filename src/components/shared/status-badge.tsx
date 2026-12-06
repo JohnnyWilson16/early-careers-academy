@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { humanize } from "@/lib/utils/format";
 
-type Variant = "default" | "neutral" | "success" | "warning" | "danger" | "info";
+type Variant = "default" | "mark" | "neutral" | "success" | "warning" | "danger" | "info";
 
 const MAP: Record<string, Variant> = {
   ACTIVE: "success",
@@ -15,8 +15,8 @@ const MAP: Record<string, Variant> = {
   NOT_SUBMITTED: "neutral",
   SUBMITTED: "info",
   UNDER_REVIEW: "warning",
-  REVISION_REQUESTED: "danger",
-  ACCEPTED: "success",
+  REVISION_REQUESTED: "mark",
+  ACCEPTED: "mark",
   IN_PROGRESS: "warning",
   AUTO_SUBMITTED: "info",
   PENDING: "warning",

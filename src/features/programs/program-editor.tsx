@@ -28,7 +28,7 @@ export function ProgramEditor({ program, basePath }: { program: Program; basePat
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={program.status} /> Created by {program.createdBy.name}
-            {program.cohorts.length > 0 && <> · Assigned to {program.cohorts.map((c) => c.cohort.name).join(", ")}</>}
+            {program.cohorts.length > 0 && <> Assigned to {program.cohorts.map((c) => c.cohort.name).join(", ")}</>}
           </span>
         }
         back={{ href: `${basePath}/programs`, label: "Training programs" }}
@@ -115,7 +115,7 @@ export function ProgramEditor({ program, basePath }: { program: Program; basePat
                               {mat.uploadStatus === "PENDING" ? <StatusBadge status="PENDING" /> : <StatusBadge status={mat.isPublished ? "PUBLISHED" : "DRAFT"} />}
                               {mat.fileName && (
                                 <span className="ml-1 text-xs text-muted-foreground">
-                                  {mat.fileName} · {formatBytes(mat.sizeBytes)}
+                                  {mat.fileName}, {formatBytes(mat.sizeBytes)}
                                 </span>
                               )}
                             </div>

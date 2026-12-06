@@ -1,13 +1,14 @@
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <p className="text-sm font-semibold">Intern Training Portal</p>
-          <p className="text-xs text-muted-foreground">Internal use only</p>
+    <div className="min-h-screen">
+      <main className="flex min-h-screen flex-col justify-center px-6 py-12 sm:px-12 lg:px-[12vw]">
+        <div className="w-full max-w-sm">
+          <p className="text-4xl font-semibold tracking-tight">Intern training</p>
+          <p className="mb-10 mt-2 text-muted-foreground">Learn, take quizzes, submit work and read your mentor&apos;s feedback.</p>
+          {children}
+          <p className="mt-10 text-sm text-muted-foreground">For invited staff and interns only.</p>
         </div>
-        <div className="rounded-lg border border-border bg-background p-6 shadow-sm">{children}</div>
-      </div>
+      </main>
     </div>
   );
 }

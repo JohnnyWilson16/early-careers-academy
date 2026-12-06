@@ -51,7 +51,7 @@ export function AddMembersDialog({
                 onCheckedChange={(v) => setSelected((s) => (v ? [...s, c.id] : s.filter((x) => x !== c.id)))}
               />
               <Label htmlFor={`m-${c.id}`} className="flex-1 cursor-pointer font-normal">
-                {c.name} <span className="text-xs text-muted-foreground">{c.email}{c.status === "INVITED" ? " · invited" : ""}</span>
+                {c.name} <span className="text-xs text-muted-foreground">{c.email}{c.status === "INVITED" ? ", invited" : ""}</span>
               </Label>
             </div>
           ))}

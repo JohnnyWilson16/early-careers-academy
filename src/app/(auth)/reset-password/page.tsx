@@ -11,7 +11,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
     return (
       <div className="space-y-4">
         <Alert variant="warning">This reset link is not valid.</Alert>
-        <Link href="/forgot-password" className="text-sm text-primary hover:underline">
+        <Link href="/forgot-password" className="text-sm link">
           Request a new link
         </Link>
       </div>

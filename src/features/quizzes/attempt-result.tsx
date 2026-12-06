@@ -13,7 +13,7 @@ export function AttemptResult({ result }: { result: Awaited<ReturnType<typeof ge
         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
           <div>
             <p className="text-sm text-muted-foreground">
-              Attempt {result.attemptNumber} · {humanize(result.status)} {formatDateTime(result.submittedAt)}
+              Attempt {result.attemptNumber}, {humanize(result.status).toLowerCase()} {formatDateTime(result.submittedAt)}
             </p>
             {result.resultReleased ? (
               <p className="mt-1 text-3xl font-semibold tabular-nums">

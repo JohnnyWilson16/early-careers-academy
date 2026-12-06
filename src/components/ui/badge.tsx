@@ -6,6 +6,7 @@ const badgeVariants = cva("inline-flex items-center rounded-md border px-2 py-0.
   variants: {
     variant: {
       default: "border-transparent bg-primary/10 text-primary",
+      mark: "border-mark/30 bg-mark/10 text-mark",
       neutral: "border-border bg-muted text-muted-foreground",
       success: "border-transparent bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
       warning: "border-transparent bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
