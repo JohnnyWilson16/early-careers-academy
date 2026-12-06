@@ -19,7 +19,7 @@ export default async function InvitationPage({ params }: PageProps<"/invitation/
       <div className="space-y-4">
         <h1 className="text-lg font-semibold">Invitation</h1>
         <Alert variant="warning">{message}</Alert>
-        <Link href="/login" className="text-sm text-primary hover:underline">
+        <Link href="/login" className="text-sm link">
           Go to sign in
         </Link>
       </div>

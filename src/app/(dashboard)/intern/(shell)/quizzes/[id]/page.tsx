@@ -52,9 +52,9 @@ export default async function Page({ params }: PageProps<"/intern/quizzes/[id]">
             {finished.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
-                  Attempt {a.attemptNumber} · {humanize(a.status)} {formatDateTime(a.submittedAt)}
+                  Attempt {a.attemptNumber}, {humanize(a.status).toLowerCase()} {formatDateTime(a.submittedAt)}
                 </span>
-                <Link href={`/intern/attempts/${a.id}`} className="text-primary hover:underline">
+                <Link href={`/intern/attempts/${a.id}`} className="link">
                   View result
                 </Link>
               </li>

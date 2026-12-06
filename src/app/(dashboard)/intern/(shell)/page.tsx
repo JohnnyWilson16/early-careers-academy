@@ -7,6 +7,7 @@ import { Stat, StatGrid } from "@/components/shared/stat";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PlainText } from "@/components/shared/plain-text";
 import { WorkItem, WorkList } from "@/components/shared/work-list";
+import { WeekRuler } from "@/components/shared/week-ruler";
 import { Button } from "@/components/ui/button";
 import { ProgramProgressList } from "@/features/learning/progress-summary";
 
@@ -33,6 +34,16 @@ export default async function InternDashboard() {
           </Button>
         </div>
       )}
+      {d.cohorts.map((c) => (
+        <div key={c.id} className="mb-8">
+          <WeekRuler
+            name={c.name}
+            start={c.startDate}
+            end={c.endDate}
+            marks={d.upcomingDeadlines.map((x) => ({ date: x.dueAt, label: `${x.title} ${x.kind === "quiz" ? "closes" : "is due"}`, href: x.kind === "quiz" ? `/intern/quizzes/${x.id}` : `/intern/assignments/${x.id}` }))}
+          />
+        </div>
+      ))}
       <Section title="Next for you">
         {upToDate ? (
           <EmptyState title="You are up to date" description="New materials, quizzes and assignments appear here when your trainer publishes them." />
@@ -51,7 +62,7 @@ export default async function InternDashboard() {
                 key={a.id}
                 href={`/intern/assignments/${a.id}`}
                 title={a.title}
-                detail={a.status === "REVISION_REQUESTED" ? "Assignment · your mentor asked for a revision" : "Assignment"}
+                detail={a.status === "REVISION_REQUESTED" ? "Assignment. Your mentor asked for a revision." : "Assignment"}
                 note={a.dueAt > now ? `Due in ${formatDays(now, a.dueAt)}` : "Past the deadline"}
               />
             ))}
@@ -65,12 +76,12 @@ export default async function InternDashboard() {
         <Section
           title="Latest feedback"
           actions={
-            <Link href="/intern/submissions" className="text-sm text-primary hover:underline">
+            <Link href="/intern/submissions" className="text-sm link">
               All submissions
             </Link>
           }
         >
-          <figure className="rounded-lg border border-border p-5">
+          <figure className="rounded-sheet border border-border bg-card p-5">
             <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <span>
                 <span className="font-medium">{feedback.evaluator.name}</span>
@@ -80,13 +91,13 @@ export default async function InternDashboard() {
                 </Link>
               </span>
               {feedback.score != null && (
-                <span className="text-lg font-semibold tabular-nums">
+                <span className="text-lg font-semibold tabular-nums text-mark">
                   {feedback.score}/{feedback.submission.assignment.maxMarks}
                 </span>
               )}
             </figcaption>
             <blockquote>
-              <PlainText text={feedback.feedback} className="max-w-prose text-base!" />
+              <PlainText text={feedback.feedback} voice />
             </blockquote>
           </figure>
         </Section>
@@ -111,7 +122,7 @@ export default async function InternDashboard() {
       <Section
         title="So far"
         actions={
-          <Link href="/intern/progress" className="text-sm text-primary hover:underline">
+          <Link href="/intern/progress" className="text-sm link">
             My progress
           </Link>
         }

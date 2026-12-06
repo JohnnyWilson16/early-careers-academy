@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: PageProps<"/intern/quizzes"
                     {q.attempts.some((a) => a.status === "IN_PROGRESS") ? (
                       <Badge variant="warning">In progress</Badge>
                     ) : done.length ? (
-                      <Badge variant="success">Completed{best !== null && q.resultVisibility === "IMMEDIATE" ? ` · best ${formatPercent(best)}` : ""}</Badge>
+                      <Badge variant="success">Completed{best !== null && q.resultVisibility === "IMMEDIATE" ? `, best ${formatPercent(best)}` : ""}</Badge>
                     ) : (
                       <Badge variant="neutral">Not started</Badge>
                     )}

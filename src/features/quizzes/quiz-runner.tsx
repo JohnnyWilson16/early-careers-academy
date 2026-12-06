@@ -120,10 +120,10 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <div role="timer" aria-label="Time remaining" className={cn("text-2xl font-semibold tabular-nums", lowTime && "text-destructive")}>
+            <div role="timer" aria-label="Time remaining" className={cn("text-2xl font-semibold tabular-nums", lowTime && "text-clock")}>
               {formatRemaining(remaining)}
             </div>
-            <p className={cn("text-xs", lowTime ? "font-medium text-destructive" : "text-muted-foreground")}>{lowTime ? "Less than 1 minute" : "Time left"}</p>
+            <p className={cn("text-xs", lowTime ? "font-medium text-clock" : "text-muted-foreground")}>{lowTime ? "Less than 1 minute" : "Time left"}</p>
           </div>
         </div>
         <p className="sr-only" aria-live="assertive">
@@ -155,7 +155,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
 
         <fieldset>
           <legend className="text-sm text-muted-foreground">
-            Question {index + 1} of {total} · {q.marks} {q.marks === 1 ? "mark" : "marks"} · {q.type === "SINGLE_CHOICE" ? "Choose one" : "Choose all that apply"}
+            Question {index + 1} of {total}. {q.marks} {q.marks === 1 ? "mark" : "marks"}. {q.type === "SINGLE_CHOICE" ? "Choose one." : "Choose all that apply."}
           </legend>
           <p className="mb-5 mt-2 max-w-prose whitespace-pre-wrap text-lg font-medium">{q.prompt}</p>
           <div className="space-y-2">
@@ -165,7 +165,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
                 <label
                   key={o.id}
                   className={cn(
-                    "flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                    "flex min-h-12 cursor-pointer items-center gap-3 rounded-sheet border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                     checked ? "border-primary bg-primary/5" : "border-input hover:bg-muted/50",
                   )}
                 >

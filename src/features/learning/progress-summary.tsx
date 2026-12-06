@@ -20,7 +20,7 @@ export function ProgramProgressList({ progress, programHref }: { progress: Inter
               <span className="font-medium">{p.title}</span>
             )}
             <span className="text-sm tabular-nums text-muted-foreground">
-              {p.completedItems}/{p.totalItems} items · {formatPercent(p.completion)}
+              {p.completedItems} of {p.totalItems} items, {formatPercent(p.completion)}
             </span>
           </div>
           <Progress value={p.completion} label={`${p.title} completion`} />

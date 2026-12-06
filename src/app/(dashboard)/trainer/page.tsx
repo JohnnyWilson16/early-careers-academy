@@ -5,7 +5,7 @@ import { formatPercent, plural } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { WorkItem, WorkList } from "@/components/shared/work-list";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StatusBadge } from "@/components/shared/status-badge";
+import { WeekRuler } from "@/components/shared/week-ruler";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -48,20 +48,18 @@ export default async function TrainerDashboard() {
           {d.cohorts.length === 0 ? (
             <EmptyState title="No cohorts yet" description="An administrator assigns trainers to cohorts." />
           ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border">
+            <ul className="space-y-6">
               {d.cohorts.map((c) => (
-                <li key={c.id} className="space-y-2 px-4 py-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Link href={`/trainer/cohorts/${c.id}`} className="font-medium hover:underline">
-                      {c.name}
-                    </Link>
-                    <StatusBadge status={c.status} />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <li key={c.id}>
+                  <WeekRuler name={c.name} start={c.startDate} end={c.endDate} />
+                  <div className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
                     <Progress value={c.averageCompletion ?? 0} label={`${c.name} average completion`} />
-                    <span className="w-28 shrink-0 text-right">
-                      {formatPercent(c.averageCompletion)} · {c.internCount} interns
+                    <span className="shrink-0">
+                      {formatPercent(c.averageCompletion)} complete, {plural(c.internCount, "intern")}
                     </span>
+                    <Link href={`/trainer/cohorts/${c.id}`} className="link shrink-0 text-foreground">
+                      Open
+                    </Link>
                   </div>
                 </li>
               ))}

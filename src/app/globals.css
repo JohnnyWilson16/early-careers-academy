@@ -1,39 +1,47 @@
 @import "tailwindcss";
 
-/* Neutral palette with one restrained accent (deep teal). */
+/*
+ * Marked paper. Two rules carry the identity:
+ *   1. Violet (--mark) appears only where a person judged something: scores, feedback, decisions.
+ *   2. Serif (--font-voice) appears only where a person wrote something. The system speaks in sans.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #18181b;
+  --background: #fbfcfd; /* paper */
+  --foreground: #16203a; /* ink */
   --card: #ffffff;
-  --card-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
-  --ring: #0f766e;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --destructive: #dc2626;
-  --sidebar: #f7f7f8;
+  --card-foreground: #16203a;
+  --muted: #edf0f4; /* desk */
+  --muted-foreground: #4a556e;
+  --border: #d3d9e2; /* rule */
+  --input: #aab4c3;
+  --ring: #16203a;
+  --primary: #16203a;
+  --primary-foreground: #fbfcfd;
+  --mark: #5a3ec8; /* marking violet */
+  --clock: #b45309; /* quiz timer, low time */
+  --destructive: #c62828;
+  --sidebar: #edf0f4;
   color-scheme: light;
   accent-color: var(--primary);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #09090b;
-    --foreground: #fafafa;
-    --card: #111113;
-    --card-foreground: #fafafa;
-    --muted: #1f1f23;
-    --muted-foreground: #a1a1aa;
-    --border: #27272a;
-    --input: #3f3f46;
-    --ring: #2dd4bf;
-    --primary: #14b8a6;
-    --primary-foreground: #042f2e;
-    --destructive: #ef4444;
-    --sidebar: #0c0c0e;
+    --background: #0f1526;
+    --foreground: #e8ecf4;
+    --card: #141b30;
+    --card-foreground: #e8ecf4;
+    --muted: #1c2540;
+    --muted-foreground: #a3adc4;
+    --border: #2a3554;
+    --input: #4a5880;
+    --ring: #e8ecf4;
+    --primary: #e8ecf4;
+    --primary-foreground: #0f1526;
+    --mark: #b0a2ff;
+    --clock: #f0a54a;
+    --destructive: #ef5350;
+    --sidebar: #0b1020;
     color-scheme: dark;
   }
 }
@@ -50,10 +58,17 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-mark: var(--mark);
+  --color-clock: var(--clock);
   --color-destructive: var(--destructive);
   --color-sidebar: var(--sidebar);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-voice), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Controls are rounded. Sheets (a question, a feedback note, a submission) are cut paper. */
+  --radius-sheet: 2px;
+  --text-xs: 0.8125rem;
+  --text-2xl: 1.625rem;
 }
 
 * {
@@ -61,7 +76,7 @@
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  background: color-mix(in srgb, var(--mark) 22%, transparent);
 }
 
 body {
@@ -69,4 +84,23 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Text links are ink with a rule under them. Colour is kept for judgement. */
+@utility link {
+  text-decoration: underline;
+  text-decoration-color: var(--input);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Words a person wrote: feedback, instructions, announcements. */
+@utility voice {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  max-width: 68ch;
 }
