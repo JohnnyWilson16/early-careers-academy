@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth/auth";
+import { env } from "@/lib/config/env";
+import { clientIpFromHeaders } from "@/lib/http/client-ip";
 import { prisma } from "@/lib/database/prisma";
 import { UnauthenticatedError } from "@/server/errors/app-error";
 import { ROLE_KEYS, type PermissionKey, type RoleKey } from "./permissions";
@@ -45,7 +47,7 @@ export async function loadActorByUserId(userId: string): Promise<Actor | null> {
 }
 
 function clientIp(h: Headers): string | null {
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return clientIpFromHeaders(h, env().CLIENT_IP_HEADER);
 }
 
 /** Resolves the actor from the session cookie in the given headers. Returns null when not signed in. */

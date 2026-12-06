@@ -29,6 +29,12 @@ const schema = z
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     /** Bearer token for POST /api/internal/jobs (scheduler on platforms without a job runner). Unset = endpoint off. */
     JOBS_SECRET: z.string().min(32).optional(),
+    /** Header that holds the client IP for rate limits. Set it to the header your edge proxy overwrites. */
+    CLIENT_IP_HEADER: z
+      .string()
+      .regex(/^[A-Za-z0-9-]+$/, "CLIENT_IP_HEADER must be a header name")
+      .default("x-forwarded-for")
+      .transform((v) => v.toLowerCase()),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === "s3") {

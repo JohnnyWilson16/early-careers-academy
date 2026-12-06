@@ -17,6 +17,7 @@ function createAuth() {
     advanced: {
       database: { generateId: "uuid" },
       useSecureCookies: config.NODE_ENV === "production",
+      ipAddress: { ipAddressHeaders: [config.CLIENT_IP_HEADER] },
     },
     emailAndPassword: {
       enabled: true,

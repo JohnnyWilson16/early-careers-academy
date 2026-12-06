@@ -2,6 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { ZodError, type z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { env } from "@/lib/config/env";
+import { clientIpFromHeaders } from "@/lib/http/client-ip";
 import { logger } from "@/lib/logger";
 import { getActorFromHeaders, type Actor } from "@/server/authorization/actor";
 import { requireAnyPermission } from "@/server/authorization/guards";
@@ -157,7 +159,7 @@ export function withPublicApi<R>(
     const requestId = randomUUID();
     try {
       assertSameOrigin(req);
-      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+      const ip = clientIpFromHeaders(req.headers, env().CLIENT_IP_HEADER) ?? "unknown";
       const { name, max, windowSeconds } = options.rateLimit;
       await enforceRateLimit(`${name}:${ip}`, max, windowSeconds);
       const raw = (await routeCtx?.params) ?? {};

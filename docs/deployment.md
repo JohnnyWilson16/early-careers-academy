@@ -2,7 +2,7 @@
 
 The application is one stateless Next.js container plus managed services. Nothing is stored on the container disk.
 
-> **Cloudflare:** for Cloudflare Containers, follow [deploy/cloudflare/README.md](../deploy/cloudflare/README.md). It automates the steps below with GitHub Actions and replaces the external scheduler with a Cron Trigger.
+> **Free tier:** for Render + Neon + Cloudflare R2, follow [deploy-free-tier.md](deploy-free-tier.md). It automates the steps below with GitHub Actions and uses a Cloudflare Cron Trigger as the scheduler.
 
 ```mermaid
 flowchart LR
@@ -44,6 +44,7 @@ flowchart LR
 | `MAX_UPLOAD_MB`, `SIGNED_URL_TTL_SECONDS` | Defaults 25 and 300. |
 | `EMAIL_DRIVER` | `console` logs emails. Add a provider adapter before you rely on email (see Known limitations in the README). |
 | `LOG_LEVEL` | `info`. |
+| `CLIENT_IP_HEADER` | Default `x-forwarded-for` (first entry). Set it to a header that your edge proxy overwrites, for example `true-client-ip` on Render. Rate limits use it. |
 | `JOBS_SECRET` | Optional. 32+ random characters. Turns on `POST /api/internal/jobs` (bearer token) for schedulers that call HTTP. Without it, the endpoint returns `404`. |
 
 ## 3. Build the images

@@ -1,0 +1,16 @@
+// Scheduler for the app: a Worker on the Cloudflare free plan with one Cron Trigger.
+// APP_URL is passed at deploy time with --var. JOBS_SECRET is a Worker secret (see README.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "early-careers-academy-cron",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // No public URL. The Worker only runs on schedule.
+  "workers_dev": false,
+  // Auto-submit expired quiz attempts and send deadline reminders.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "APP_URL": "https://example.onrender.com"
+  }
+}

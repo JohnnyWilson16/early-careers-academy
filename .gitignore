@@ -50,6 +50,6 @@ next-env.d.ts
 *.whl
 
 # Cloudflare Worker
-/deploy/cloudflare/node_modules
-/deploy/cloudflare/dist
-/deploy/cloudflare/.wrangler
+/deploy/cloudflare-cron/node_modules
+/deploy/cloudflare-cron/dist
+/deploy/cloudflare-cron/.wrangler

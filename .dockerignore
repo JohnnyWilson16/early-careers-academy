@@ -15,4 +15,4 @@ npm-debug.log*
 Dockerfile
 docker-compose.yml
 .wrangler
-deploy/cloudflare/dist
+deploy

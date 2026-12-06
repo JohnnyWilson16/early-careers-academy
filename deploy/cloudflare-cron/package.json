@@ -1,7 +1,7 @@
 {
-  "name": "itp-cloudflare",
+  "name": "itp-cloudflare-cron",
   "private": true,
-  "description": "Cloudflare Worker that fronts the app container and runs scheduled jobs.",
+  "description": "Cloudflare Worker (free plan) that calls the app's scheduled-jobs endpoint every 5 minutes.",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "deploy": "wrangler deploy",
@@ -11,8 +11,5 @@
     "@cloudflare/workers-types": "^5.20261203.1",
     "typescript": "^7.0.2",
     "wrangler": "^4.171.0"
-  },
-  "dependencies": {
-    "@cloudflare/containers": "^0.3.7"
   }
 }

@@ -102,9 +102,9 @@ npm run build && npm run test:e2e   # needs itp_e2e and the S3 store from docker
 
 | Suite | Count | What it covers |
 |---|---|---|
-| Unit (Vitest) | 28 | Scoring, result release, deadlines, file allow-lists, CSV escaping, schemas |
+| Unit (Vitest) | 32 | Scoring, result release, deadlines, file allow-lists, CSV escaping, schemas, client IP header |
 | Component (RTL) | 4 | Status badge, login validation, generic login error, open-redirect guard |
-| Integration (Vitest + PostgreSQL) | 50 | Authorization and organization isolation, materials, quizzes (time limit, attempts, scoring, hidden answers), assignments (submit, unassigned, history, late rules, max score), evaluations, progress, invitations |
+| Integration (Vitest + PostgreSQL) | 52 | Authorization and organization isolation, materials, quizzes (time limit, attempts, scoring, hidden answers), assignments (submit, unassigned, history, late rules, max score), evaluations, progress, invitations, jobs endpoint |
 | API RBAC (Playwright, HTTP) | 13 | Direct requests that bypass the UI, for every role, plus CSRF, unauthenticated access and the sign-in rate limit |
 | End to end (Playwright) | 21 | The full acceptance workflow through the UI, with a real PDF upload to S3-compatible storage |
 
@@ -122,7 +122,7 @@ Short version (details in [docs/deployment.md](docs/deployment.md)):
 4. Run the `runner` image behind HTTPS with the production environment variables.
 5. Schedule `npm run jobs:run` every 5 minutes, or call `POST /api/internal/jobs` with the `JOBS_SECRET` bearer token.
 
-**Cloudflare:** a ready setup for Cloudflare Containers is in [deploy/cloudflare/README.md](deploy/cloudflare/README.md). The workflow `.github/workflows/deploy-cloudflare.yml` deploys after CI passes on `main`.
+**Free tier:** a ready setup for Render + Neon + Cloudflare R2 is in [docs/deploy-free-tier.md](docs/deploy-free-tier.md). The workflow `.github/workflows/deploy.yml` deploys after CI passes on `main`.
 
 ## Project structure
 
