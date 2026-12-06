@@ -7,15 +7,15 @@
  */
 :root {
   --background: #fbfcfd; /* paper */
-  --foreground: #16203a; /* ink */
+  --foreground: #0f172a; /* ink */
   --card: #ffffff;
-  --card-foreground: #16203a;
+  --card-foreground: #0f172a;
   --muted: #edf0f4; /* desk */
   --muted-foreground: #4a556e;
   --border: #d3d9e2; /* rule */
   --input: #aab4c3;
-  --ring: #16203a;
-  --primary: #16203a;
+  --ring: #0f172a;
+  --primary: #0f172a;
   --primary-foreground: #fbfcfd;
   --mark: #5a3ec8; /* marking violet */
   --clock: #b45309; /* quiz timer, low time */
@@ -25,26 +25,8 @@
   accent-color: var(--primary);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1526;
-    --foreground: #e8ecf4;
-    --card: #141b30;
-    --card-foreground: #e8ecf4;
-    --muted: #1c2540;
-    --muted-foreground: #a3adc4;
-    --border: #2a3554;
-    --input: #4a5880;
-    --ring: #e8ecf4;
-    --primary: #e8ecf4;
-    --primary-foreground: #0f1526;
-    --mark: #b0a2ff;
-    --clock: #f0a54a;
-    --destructive: #ef5350;
-    --sidebar: #0b1020;
-    color-scheme: dark;
-  }
-}
+/* Light only. The dark: variant needs a .dark class, which nothing sets. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
