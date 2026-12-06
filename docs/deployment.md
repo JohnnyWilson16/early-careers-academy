@@ -2,6 +2,8 @@
 
 The application is one stateless Next.js container plus managed services. Nothing is stored on the container disk.
 
+> **Cloudflare:** for Cloudflare Containers, follow [deploy/cloudflare/README.md](../deploy/cloudflare/README.md). It automates the steps below with GitHub Actions and replaces the external scheduler with a Cron Trigger.
+
 ```mermaid
 flowchart LR
   U[Browser] -->|HTTPS| LB[Load balancer / reverse proxy]
@@ -42,6 +44,7 @@ flowchart LR
 | `MAX_UPLOAD_MB`, `SIGNED_URL_TTL_SECONDS` | Defaults 25 and 300. |
 | `EMAIL_DRIVER` | `console` logs emails. Add a provider adapter before you rely on email (see Known limitations in the README). |
 | `LOG_LEVEL` | `info`. |
+| `JOBS_SECRET` | Optional. 32+ random characters. Turns on `POST /api/internal/jobs` (bearer token) for schedulers that call HTTP. Without it, the endpoint returns `404`. |
 
 ## 3. Build the images
 

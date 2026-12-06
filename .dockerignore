@@ -1,7 +1,7 @@
 .git
 .github
-node_modules
-.next
+**/node_modules
+**/.next
 .data
 coverage
 test-results
@@ -14,3 +14,5 @@ src/generated
 npm-debug.log*
 Dockerfile
 docker-compose.yml
+.wrangler
+deploy/cloudflare/dist

@@ -27,6 +27,8 @@ const schema = z
     SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
     EMAIL_DRIVER: z.enum(["console", "none"]).default("console"),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+    /** Bearer token for POST /api/internal/jobs (scheduler on platforms without a job runner). Unset = endpoint off. */
+    JOBS_SECRET: z.string().min(32).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.STORAGE_DRIVER === "s3") {

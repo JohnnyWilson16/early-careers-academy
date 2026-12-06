@@ -120,7 +120,9 @@ Short version (details in [docs/deployment.md](docs/deployment.md)):
 2. Build the `runner` and `tools` images from the `Dockerfile`.
 3. With the `tools` image: `npm run db:deploy`, `npm run storage:init`, `NODE_ENV=production npm run db:seed` (roles only), then `npm run admin:create`.
 4. Run the `runner` image behind HTTPS with the production environment variables.
-5. Schedule `npm run jobs:run` every 5 minutes.
+5. Schedule `npm run jobs:run` every 5 minutes, or call `POST /api/internal/jobs` with the `JOBS_SECRET` bearer token.
+
+**Cloudflare:** a ready setup for Cloudflare Containers is in [deploy/cloudflare/README.md](deploy/cloudflare/README.md). The workflow `.github/workflows/deploy-cloudflare.yml` deploys after CI passes on `main`.
 
 ## Project structure
 

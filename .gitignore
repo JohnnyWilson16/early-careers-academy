@@ -48,3 +48,8 @@ next-env.d.ts
 /playwright-report/
 /e2e/.auth/
 *.whl
+
+# Cloudflare Worker
+/deploy/cloudflare/node_modules
+/deploy/cloudflare/dist
+/deploy/cloudflare/.wrangler
