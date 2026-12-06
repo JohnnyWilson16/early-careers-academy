@@ -66,8 +66,13 @@ jobs:
       - name: Install app dependencies
         run: npm ci
 
+      # Migrations use Neon's direct host, not the pooler: a pooled connection can keep
+      # Prisma's session advisory lock after the run ends, and the next deploy then times out (P1002).
+      # Deploys are serialized by the concurrency group above, so the advisory lock is not needed.
       - name: Apply database migrations
-        run: npm run db:deploy
+        env:
+          PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: "1"
+        run: DATABASE_URL="${DATABASE_URL/-pooler/}" npm run db:deploy
 
       - name: Seed roles and permissions (no demo users in production)
         env:
