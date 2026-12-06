@@ -1,0 +1,87 @@
+name: Bootstrap Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      token_hash:
+        required: true
+        type: string
+      org:
+        required: true
+        type: string
+      slug:
+        required: true
+        type: string
+      name:
+        required: true
+        type: string
+      email:
+        required: true
+        type: string
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Insert initial admin invitation
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TOKEN_HASH: ${{ inputs.token_hash }}
+          ORG_NAME: ${{ inputs.org }}
+          ORG_SLUG: ${{ inputs.slug }}
+          ADMIN_NAME: ${{ inputs.name }}
+          ADMIN_EMAIL: ${{ inputs.email }}
+        run: |
+          node -e '
+            const { Client } = require("pg");
+            (async () => {
+              const c = new Client({ connectionString: process.env.DATABASE_URL });
+              await c.connect();
+              const existing = await c.query("SELECT id FROM users WHERE email = $1", [process.env.ADMIN_EMAIL.toLowerCase()]);
+              if (existing.rows.length > 0) {
+                console.log("User already exists; skipping.");
+                await c.end();
+                return;
+              }
+              const sql = `
+                WITH org AS (
+                  INSERT INTO organizations (id, name, slug, created_at, updated_at)
+                  VALUES (gen_random_uuid(), $1, $2, now(), now())
+                  ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
+                  RETURNING id
+                ),
+                usr AS (
+                  INSERT INTO users (id, organization_id, name, email, email_verified, status, created_at, updated_at)
+                  SELECT gen_random_uuid(), org.id, $3, $4, false, \x27INVITED\x27, now(), now()
+                  FROM org
+                  RETURNING id, organization_id, email
+                ),
+                ur AS (
+                  INSERT INTO user_roles (user_id, role_id, created_at)
+                  SELECT usr.id, r.id, now()
+                  FROM usr, roles r
+                  WHERE r.key = \x27ADMIN\x27
+                )
+                INSERT INTO invitations (id, organization_id, user_id, email, token_hash, role, invited_by_id, expires_at, created_at, updated_at)
+                SELECT gen_random_uuid(), usr.organization_id, usr.id, usr.email, $5, \x27ADMIN\x27, usr.id, now() + interval \x2772 hours\x27, now(), now()
+                FROM usr
+                RETURNING id, email, expires_at;
+              `;
+              const res = await c.query(sql, [
+                process.env.ORG_NAME,
+                process.env.ORG_SLUG,
+                process.env.ADMIN_NAME,
+                process.env.ADMIN_EMAIL.toLowerCase(),
+                process.env.TOKEN_HASH,
+              ]);
+              console.log("Inserted invitation:", res.rows[0]);
+              await c.end();
+            })().catch((e) => { console.error(e); process.exit(1); });
+          '
