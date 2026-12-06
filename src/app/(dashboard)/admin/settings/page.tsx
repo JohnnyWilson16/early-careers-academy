@@ -18,7 +18,7 @@ export default async function Page() {
       <Section title="Organization">
         <OrgSettingsForm name={org.name} />
       </Section>
-      <Section title="Platform limits" description="Set by environment variables at deployment.">
+      <Section title="Platform limits" description="Your system administrator sets these limits when the portal is installed.">
         <dl className="grid max-w-md grid-cols-2 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Max upload size</dt>
           <dd>{config.MAX_UPLOAD_MB} MB</dd>

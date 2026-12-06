@@ -14,7 +14,7 @@ export default async function ProgramsPage({ searchParams }: PageProps<"/admin/p
   const programs = await listPrograms(actor, pageParams(sp));
   return (
     <>
-      <PageHeader title="Training programs" description="Program → modules → learning materials." actions={<ProgramFormDialog basePath="/admin" />} />
+      <PageHeader title="Training programs" description="Each program holds modules. Each module holds materials, quizzes and assignments." actions={<ProgramFormDialog basePath="/admin" />} />
       <ProgramList programs={programs.items} basePath="/admin" />
       <Pager nextCursor={programs.nextCursor} searchParams={sp} basePath="/admin/programs" />
     </>

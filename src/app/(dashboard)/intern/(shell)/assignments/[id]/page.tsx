@@ -54,6 +54,25 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
               </ul>
             </Section>
           )}
+          {latest?.evaluation && (
+            <Section title={`Feedback from ${latest.evaluation.evaluator.name}`}>
+              <figure className="rounded-lg border border-border p-5">
+                <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <StatusBadge status={latest.status} /> {formatDateTime(latest.evaluation.evaluatedAt)}
+                  </span>
+                  {latest.evaluation.score != null && (
+                    <span className="text-2xl font-semibold tabular-nums">
+                      {latest.evaluation.score}/{a.maxMarks}
+                    </span>
+                  )}
+                </figcaption>
+                <blockquote>
+                  <PlainText text={latest.evaluation.feedback} className="max-w-prose text-base!" />
+                </blockquote>
+              </figure>
+            </Section>
+          )}
           <Section title={latest?.status === "REVISION_REQUESTED" ? "Submit a revision" : latest ? "Status" : "Your submission"}>
             {a.canSubmit ? (
               <SubmissionForm
@@ -99,8 +118,8 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
                         </a>
                       )}
                       {s.files.length > 0 && <p className="text-xs text-muted-foreground">{s.files.map((f) => f.fileName).join(", ")}</p>}
-                      {s.evaluation && (
-                        <div className="rounded-md border border-border p-2">
+                      {s.evaluation && s.id !== latest?.id && (
+                        <div className="rounded-md bg-muted/50 p-3">
                           <p className="text-xs text-muted-foreground">
                             Feedback from {s.evaluation.evaluator.name} · {formatDateTime(s.evaluation.evaluatedAt)}
                           </p>

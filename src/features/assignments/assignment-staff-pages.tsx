@@ -123,7 +123,7 @@ export async function AssignmentDetailPage({ actor, basePath, assignmentId, revi
         <Stat label="Interns in cohort" value={a.internCount} />
         <Stat label="Not submitted" value={Math.max(0, a.internCount - submitted)} />
         <Stat label="Awaiting review" value={(counts.SUBMITTED ?? 0) + (counts.UNDER_REVIEW ?? 0)} />
-        <Stat label="Accepted" value={counts.ACCEPTED ?? 0} hint={`${counts.REVISION_REQUESTED ?? 0} revision requested`} />
+        <Stat label="Accepted" value={counts.ACCEPTED ?? 0} hint={`${counts.REVISION_REQUESTED ?? 0} sent back for revision`} />
       </StatGrid>
       <Section title="Reference files">
         {files.length === 0 ? (

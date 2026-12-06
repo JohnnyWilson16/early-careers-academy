@@ -18,6 +18,7 @@ import { InviteUserDialog } from "@/features/users/invite-user-dialog";
 export const metadata = { title: "Users" };
 
 const TITLES: Record<string, string> = { INTERN: "Interns", TRAINER: "Trainers", MENTOR: "Mentors", ADMIN: "Administrators" };
+const TABS = [["", "Everyone"], ...Object.entries(TITLES)] as const;
 
 export default async function UsersPage({ searchParams }: PageProps<"/admin/users">) {
   const actor = await requirePageActor("ADMIN");
@@ -28,10 +29,24 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
     listUsers(actor, query, pageParams(sp)),
     listCohorts(actor, { limit: 100 }),
   ]);
-  const title = query.role ? TITLES[query.role]! : "All users";
-  return (
+    return (
     <>
-      <PageHeader title={title} description="Invite people, assign roles and manage access." actions={<InviteUserDialog cohorts={cohorts.items} defaultRole={query.role ?? "INTERN"} />} />
+      <PageHeader title="People" description="Accounts exist only through invitations." actions={<InviteUserDialog cohorts={cohorts.items} defaultRole={query.role ?? "INTERN"} />} />
+      <nav aria-label="Role" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
+        {TABS.map(([role, label]) => {
+          const active = (query.role ?? "") === role;
+          return (
+            <Link
+              key={role}
+              href={role ? `/admin/users?role=${role}` : "/admin/users"}
+              aria-current={active ? "page" : undefined}
+              className={`-mb-px flex min-h-10 items-center whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         {query.role && <input type="hidden" name="role" value={query.role} />}
         <Input name="q" placeholder="Search name or email" defaultValue={query.q ?? ""} className="max-w-xs" aria-label="Search users" />

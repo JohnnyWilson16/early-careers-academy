@@ -121,7 +121,7 @@ export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksL
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Evaluator" htmlFor="evaluatorId" hint="Leave empty to let any mentor of the cohort review.">
+          <Field label="Evaluator" htmlFor="evaluatorId" hint="Select one mentor, or let any mentor of the cohort review.">
             <NativeSelect id="evaluatorId" {...r("evaluatorId")}>
               <option value="">Any cohort mentor</option>
               {evaluators.map((e) => (

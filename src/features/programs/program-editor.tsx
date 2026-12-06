@@ -69,7 +69,7 @@ export function ProgramEditor({ program, basePath }: { program: Program; basePat
               <Card>
                 <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Module {i + 1}</p>
+                    <p className="text-xs text-muted-foreground">Module {i + 1}</p>
                     <h3 className="font-semibold">{m.title}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <StatusBadge status={m.isPublished ? "PUBLISHED" : "DRAFT"} />

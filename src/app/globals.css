@@ -14,7 +14,9 @@
   --primary: #0f766e;
   --primary-foreground: #ffffff;
   --destructive: #dc2626;
-  --sidebar: #fafafa;
+  --sidebar: #f7f7f8;
+  color-scheme: light;
+  accent-color: var(--primary);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +34,7 @@
     --primary-foreground: #042f2e;
     --destructive: #ef4444;
     --sidebar: #0c0c0e;
+    color-scheme: dark;
   }
 }
 
@@ -55,6 +58,10 @@
 
 * {
   border-color: var(--border);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 body {

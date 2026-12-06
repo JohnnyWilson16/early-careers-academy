@@ -26,8 +26,8 @@ export default async function Page({ searchParams }: PageProps<"/intern/submissi
           <TableHeader>
             <TableRow>
               <TableHead>Assignment</TableHead>
-              <TableHead className="text-right">Version</TableHead>
-              <TableHead>Submitted</TableHead>
+              <TableHead className="hidden sm:table-cell text-right">Version</TableHead>
+              <TableHead className="hidden sm:table-cell">Submitted</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Score</TableHead>
             </TableRow>
@@ -40,8 +40,8 @@ export default async function Page({ searchParams }: PageProps<"/intern/submissi
                     {s.assignment.title}
                   </Link>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">v{s.version}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDateTime(s.submittedAt)}</TableCell>
+                <TableCell className="hidden sm:table-cell text-right tabular-nums">v{s.version}</TableCell>
+                <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{formatDateTime(s.submittedAt)}</TableCell>
                 <TableCell>
                   <span className="flex items-center gap-1">
                     <StatusBadge status={s.status} /> {s.isLate && <Badge variant="warning">Late</Badge>}

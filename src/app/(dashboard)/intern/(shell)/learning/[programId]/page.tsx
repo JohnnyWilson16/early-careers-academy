@@ -32,7 +32,7 @@ export default async function ProgramPage({ params }: PageProps<"/intern/learnin
                   <Link href={`/intern/modules/${m.id}`} className="block rounded-lg border border-border p-4 transition-colors hover:bg-muted/40">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Module {i + 1}</p>
+                        <p className="text-xs text-muted-foreground">Module {i + 1}</p>
                         <p className="font-medium">{m.title}</p>
                       </div>
                       <span className="text-sm tabular-nums text-muted-foreground">

@@ -3,49 +3,96 @@ import type { RoleKey } from "@/server/authorization/permissions";
 export interface NavItem {
   href: string;
   label: string;
-  icon: string;
 }
 
-/** Sidebar items per role. Navigation is convenience only; every page and API call is authorized on the server. */
-export const NAV: Record<RoleKey, NavItem[]> = {
+export interface NavGroup {
+  /** Omit for the ungrouped items at the top. */
+  label?: string;
+  items: NavItem[];
+}
+
+/** Sidebar per role. Navigation is convenience only; every page and API call is authorized on the server. */
+export const NAV: Record<RoleKey, NavGroup[]> = {
   ADMIN: [
-    { href: "/admin", label: "Overview", icon: "layout-dashboard" },
-    { href: "/admin/users?role=INTERN", label: "Interns", icon: "graduation-cap" },
-    { href: "/admin/users?role=TRAINER", label: "Trainers", icon: "presentation" },
-    { href: "/admin/users?role=MENTOR", label: "Mentors", icon: "user-check" },
-    { href: "/admin/cohorts", label: "Cohorts", icon: "users" },
-    { href: "/admin/programs", label: "Training Programs", icon: "book-open" },
-    { href: "/admin/assessments", label: "Assessments", icon: "clipboard-check" },
-    { href: "/admin/submissions", label: "Submissions", icon: "inbox" },
-    { href: "/admin/analytics", label: "Analytics", icon: "bar-chart" },
-    { href: "/admin/announcements", label: "Announcements", icon: "megaphone" },
-    { href: "/admin/settings", label: "Settings", icon: "settings" },
+    {
+      items: [
+        { href: "/admin", label: "Overview" },
+        { href: "/admin/users", label: "People" },
+        { href: "/admin/cohorts", label: "Cohorts" },
+      ],
+    },
+    {
+      label: "Training",
+      items: [
+        { href: "/admin/programs", label: "Programs" },
+        { href: "/admin/assessments", label: "Assessments" },
+        { href: "/admin/submissions", label: "Submissions" },
+      ],
+    },
+    {
+      label: "Organisation",
+      items: [
+        { href: "/admin/analytics", label: "Reports" },
+        { href: "/admin/announcements", label: "Announcements" },
+        { href: "/admin/settings", label: "Settings" },
+        { href: "/admin/audit-logs", label: "Audit log" },
+      ],
+    },
   ],
   TRAINER: [
-    { href: "/trainer", label: "Overview", icon: "layout-dashboard" },
-    { href: "/trainer/cohorts", label: "My Cohorts", icon: "users" },
-    { href: "/trainer/programs", label: "Training Programs", icon: "book-open" },
-    { href: "/trainer/materials", label: "Learning Materials", icon: "file-text" },
-    { href: "/trainer/quizzes", label: "Quizzes", icon: "list-checks" },
-    { href: "/trainer/assignments", label: "Assignments", icon: "clipboard-check" },
-    { href: "/trainer/submissions", label: "Submissions", icon: "inbox" },
-    { href: "/trainer/announcements", label: "Announcements", icon: "megaphone" },
+    { items: [{ href: "/trainer", label: "Overview" }] },
+    {
+      label: "Content",
+      items: [
+        { href: "/trainer/programs", label: "Programs" },
+        { href: "/trainer/materials", label: "Learning materials" },
+        { href: "/trainer/quizzes", label: "Quizzes" },
+        { href: "/trainer/assignments", label: "Assignments" },
+      ],
+    },
+    {
+      label: "Cohorts",
+      items: [
+        { href: "/trainer/cohorts", label: "My cohorts" },
+        { href: "/trainer/submissions", label: "Submissions" },
+        { href: "/trainer/announcements", label: "Announcements" },
+      ],
+    },
   ],
   MENTOR: [
-    { href: "/mentor", label: "Overview", icon: "layout-dashboard" },
-    { href: "/mentor/interns", label: "My Interns", icon: "graduation-cap" },
-    { href: "/mentor/reviews", label: "Review Queue", icon: "inbox" },
-    { href: "/mentor/history", label: "Evaluation History", icon: "history" },
-    { href: "/mentor/performance", label: "Performance", icon: "bar-chart" },
+    {
+      items: [
+        { href: "/mentor", label: "Overview" },
+        { href: "/mentor/reviews", label: "Review queue" },
+        { href: "/mentor/interns", label: "My interns" },
+        { href: "/mentor/history", label: "Evaluation history" },
+        { href: "/mentor/performance", label: "Performance" },
+      ],
+    },
   ],
   INTERN: [
-    { href: "/intern", label: "Dashboard", icon: "layout-dashboard" },
-    { href: "/intern/learning", label: "My Learning", icon: "book-open" },
-    { href: "/intern/quizzes", label: "Quizzes", icon: "list-checks" },
-    { href: "/intern/assignments", label: "Assignments", icon: "clipboard-check" },
-    { href: "/intern/submissions", label: "My Submissions", icon: "inbox" },
-    { href: "/intern/progress", label: "My Progress", icon: "bar-chart" },
-    { href: "/intern/announcements", label: "Announcements", icon: "megaphone" },
-    { href: "/profile", label: "Profile", icon: "user" },
+    { items: [{ href: "/intern", label: "Home" }] },
+    {
+      label: "Training",
+      items: [
+        { href: "/intern/learning", label: "My learning" },
+        { href: "/intern/quizzes", label: "Quizzes" },
+        { href: "/intern/assignments", label: "Assignments" },
+      ],
+    },
+    {
+      label: "Results",
+      items: [
+        { href: "/intern/submissions", label: "My submissions" },
+        { href: "/intern/progress", label: "My progress" },
+      ],
+    },
+    {
+      label: "More",
+      items: [
+        { href: "/intern/announcements", label: "Announcements" },
+        { href: "/profile", label: "Profile" },
+      ],
+    },
   ],
 };

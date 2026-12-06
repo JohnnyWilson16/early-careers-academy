@@ -4,9 +4,9 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "./sidebar-nav";
-import type { NavItem } from "./nav-config";
+import type { NavGroup } from "./nav-config";
 
-export function MobileNav({ items, title }: { items: NavItem[]; title: string }) {
+export function MobileNav({ groups, title }: { groups: NavGroup[]; title: string }) {
   const [open, setOpen] = useState(false);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -17,7 +17,7 @@ export function MobileNav({ items, title }: { items: NavItem[]; title: string })
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 w-72 border-r border-border bg-background p-4">
+        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto border-r border-border bg-background p-4">
           <div className="mb-4 flex items-center justify-between">
             <DialogPrimitive.Title className="text-sm font-semibold">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
@@ -26,7 +26,7 @@ export function MobileNav({ items, title }: { items: NavItem[]; title: string })
               </Button>
             </DialogPrimitive.Close>
           </div>
-          <SidebarNav items={items} onNavigate={() => setOpen(false)} />
+          <SidebarNav groups={groups} onNavigate={() => setOpen(false)} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

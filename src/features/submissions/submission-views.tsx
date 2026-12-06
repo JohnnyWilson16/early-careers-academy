@@ -7,7 +7,7 @@ import { prisma } from "@/lib/database/prisma";
 import { loadOr404 } from "@/lib/auth/page-guard";
 import { submissionListQuerySchema } from "@/lib/validation/schemas";
 import { pageParams } from "@/lib/utils/search-params";
-import { formatBytes, formatDateTime } from "@/lib/utils/format";
+import { formatBytes, formatDateTime, formatDays } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -39,8 +39,10 @@ export async function SubmissionListPage({
 }) {
   const parsed = submissionListQuerySchema.safeParse({ ...searchParams, scope });
   const query = parsed.success ? parsed.data : submissionListQuerySchema.parse({ scope });
+  const queue = scope === "review";
+  const now = new Date();
   const [subs, cohorts] = await Promise.all([
-    listSubmissions(actor, query, pageParams(searchParams)),
+    listSubmissions(actor, { ...query, waiting: queue }, pageParams(searchParams)),
     prisma.cohort.findMany({ where: await cohortWhereForActor(actor), select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   return (
@@ -50,7 +52,7 @@ export async function SubmissionListPage({
         {query.assignmentId && <input type="hidden" name="assignmentId" value={query.assignmentId} />}
         {query.internId && <input type="hidden" name="internId" value={query.internId} />}
         <NativeSelect name="status" defaultValue={query.status ?? ""} className="w-48" aria-label="Filter by status">
-          <option value="">Any status</option>
+          <option value="">{queue ? "Waiting for review" : "Any status"}</option>
           <option value="SUBMITTED">Submitted</option>
           <option value="UNDER_REVIEW">Under review</option>
           <option value="REVISION_REQUESTED">Revision requested</option>
@@ -74,7 +76,10 @@ export async function SubmissionListPage({
         )}
       </form>
       {subs.items.length === 0 ? (
-        <EmptyState title="Nothing here" description={scope === "review" ? "No submissions are waiting for you." : "No submissions match the filters."} />
+        <EmptyState
+          title={queue && !query.status && !query.cohortId ? "No submissions wait for you" : "No submissions match"}
+          description={queue && !query.status && !query.cohortId ? "New submissions from your interns appear here. Select a status to see finished work." : "Change the status or the cohort."}
+        />
       ) : (
         <Table>
           <TableHeader>
@@ -104,7 +109,9 @@ export async function SubmissionListPage({
                     {s.isLate && <Badge variant="warning">Late</Badge>}
                   </span>
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDateTime(s.submittedAt)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">
+                  {s.status === "SUBMITTED" || s.status === "UNDER_REVIEW" ? `Waiting ${formatDays(s.submittedAt, now)}` : formatDateTime(s.submittedAt)}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{s.evaluation?.score != null ? `${s.evaluation.score}/${s.assignment.maxMarks}` : "—"}</TableCell>
               </TableRow>
             ))}
@@ -117,19 +124,22 @@ export async function SubmissionListPage({
 }
 
 /** Submission review page: content, files, history, and the evaluation form when allowed. */
-export async function SubmissionReviewPage({ actor, backHref, submissionId }: { actor: Actor; backHref: string; submissionId: string }) {
+export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submissions", submissionId }: { actor: Actor; backHref: string; backLabel?: string; submissionId: string }) {
   const s = await loadOr404(() => getSubmission(actor, submissionId));
+  // After a save the reviewer goes straight to the next waiting submission.
+  const canEvaluate = !s.evaluation && s.permissions.canEvaluate;
+  const next = canEvaluate ? (await listSubmissions(actor, { scope: "review", waiting: true }, { limit: 2 })).items.find((x) => x.id !== s.id) : undefined;
   return (
     <>
       <PageHeader
-        title={`${s.intern.name} · ${s.assignment.title}`}
+        title={`${s.intern.name}: ${s.assignment.title}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={s.status} /> Version {s.version} · submitted {formatDateTime(s.submittedAt)}
             {s.isLate && <Badge variant="warning">Late (deadline {formatDateTime(s.assignment.dueAt)})</Badge>}
           </span>
         }
-        back={{ href: backHref, label: "Submissions" }}
+        back={{ href: backHref, label: backLabel }}
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -207,7 +217,7 @@ export async function SubmissionReviewPage({ actor, backHref, submissionId }: { 
               </CardContent>
             </Card>
           ) : s.permissions.canEvaluate ? (
-            <EvaluationPanel submissionId={s.id} maxMarks={s.assignment.maxMarks} status={s.status} />
+            <EvaluationPanel submissionId={s.id} maxMarks={s.assignment.maxMarks} status={s.status} nextHref={next ? `${backHref}/${next.id}` : undefined} />
           ) : (
             <Card>
               <CardContent className="pt-5 text-sm text-muted-foreground">

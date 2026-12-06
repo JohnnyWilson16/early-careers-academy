@@ -9,6 +9,18 @@ import { computeProgressForInterns, getMyProgress } from "./progress-service";
 import { isResultReleased } from "./quiz-scoring";
 import { toCsv } from "@/lib/utils/csv";
 
+const WAITING = ["SUBMITTED", "UNDER_REVIEW"] as const;
+
+/** Oldest submissions that wait for an evaluation. `where` carries the caller's scope. */
+function waitingSubmissions(where: object, take = 5) {
+  return prisma.assignmentSubmission.findMany({
+    where: { ...where, isLatest: true, status: { in: [...WAITING] } },
+    orderBy: { submittedAt: "asc" },
+    take,
+    select: { id: true, status: true, submittedAt: true, isLate: true, intern: { select: { name: true } }, assignment: { select: { title: true } } },
+  });
+}
+
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10 : null);
 
 /** Admin overview. Counts use indexed aggregates; per-intern progress is computed only for active cohorts. */
@@ -17,17 +29,21 @@ export async function getAdminAnalytics(actor: Actor) {
   if (!isAdmin(actor)) throw new ForbiddenError();
   const org = actor.organizationId;
   const now = new Date();
-  const [totalInterns, activeCohorts, activePrograms, openAssignments, pendingEvaluations, quizAgg, passCount] = await Promise.all([
+  const [totalInterns, activeCohorts, activePrograms, openAssignments, pendingEvaluations, quizAgg, passCount, waiting, pendingInvitations] = await Promise.all([
     prisma.user.count({ where: { organizationId: org, status: { not: "DEACTIVATED" }, roles: { some: { role: { key: "INTERN" } } } } }),
-    prisma.cohort.findMany({ where: { organizationId: org, status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 50 }),
+    prisma.cohort.findMany({ where: { organizationId: org, status: "ACTIVE" }, select: { id: true, name: true, startDate: true, endDate: true }, orderBy: { name: "asc" }, take: 50 }),
     prisma.program.count({ where: { organizationId: org, status: "PUBLISHED" } }),
     prisma.assignment.count({ where: { organizationId: org, status: "PUBLISHED", dueAt: { gte: now } } }),
     prisma.assignmentSubmission.count({ where: { isLatest: true, status: { in: ["SUBMITTED", "UNDER_REVIEW"] }, assignment: { organizationId: org } } }),
     prisma.quizAttempt.aggregate({ where: { status: { not: "IN_PROGRESS" }, quiz: { organizationId: org } }, _avg: { percentage: true }, _count: { _all: true } }),
     prisma.quizAttempt.count({ where: { status: { not: "IN_PROGRESS" }, passed: true, quiz: { organizationId: org } } }),
+    waitingSubmissions({ assignment: { organizationId: org } }),
+    prisma.user.count({ where: { organizationId: org, status: "INVITED" } }),
   ]);
 
-  const cohortRows = await Promise.all(activeCohorts.map((c) => cohortSummary(actor, c.id, c.name)));
+  const cohortRows = await Promise.all(
+    activeCohorts.map(async (c) => ({ ...(await cohortSummary(actor, c.id, c.name)), startDate: c.startDate, endDate: c.endDate })),
+  );
   const completedProgramEnrolments = cohortRows.reduce((s, c) => s + c.completedProgramEnrolments, 0);
 
   return {
@@ -43,6 +59,8 @@ export async function getAdminAnalytics(actor: Actor) {
       quizPassRate: quizAgg._count._all ? Math.round((passCount / quizAgg._count._all) * 1000) / 10 : null,
     },
     cohorts: cohortRows,
+    waiting,
+    pendingInvitations,
   };
 }
 
@@ -184,7 +202,7 @@ export async function getInternDashboard(actor: Actor) {
   const now = new Date();
   const cohorts = await cohortIdsForUser(actor.userId, ["INTERN"]);
   const moduleWhere = await internModuleWhere(actor);
-  const [assignments, quizzes, feedback, recentAttempts] = await Promise.all([
+  const [assignments, quizzes, feedback, recentAttempts, inProgressAttempt] = await Promise.all([
     prisma.assignment.findMany({
       where: { status: "PUBLISHED", cohortId: { in: cohorts }, module: { isPublished: true, program: { status: "PUBLISHED" } } },
       orderBy: { dueAt: "asc" },
@@ -226,6 +244,11 @@ export async function getInternDashboard(actor: Actor) {
       take: 5,
       select: { id: true, percentage: true, passed: true, submittedAt: true, quiz: { select: { title: true, resultVisibility: true, availableUntil: true } } },
     }),
+    prisma.quizAttempt.findFirst({
+      where: { userId: actor.userId, status: "IN_PROGRESS", expiresAt: { gt: now } },
+      orderBy: { expiresAt: "asc" },
+      select: { id: true, expiresAt: true, quiz: { select: { title: true } } },
+    }),
   ]);
   const pendingAssignments = assignments.filter(
     (a) => (a.submissions.length === 0 || a.submissions[0]!.status === "REVISION_REQUESTED") && (a.dueAt > now || a.allowLateSubmissions),
@@ -239,6 +262,7 @@ export async function getInternDashboard(actor: Actor) {
     .slice(0, 6);
   return {
     progress,
+    inProgressAttempt,
     upcomingDeadlines,
     pendingAssignments: pendingAssignments.map(({ submissions, ...a }) => ({ ...a, status: submissions[0]?.status ?? "NOT_SUBMITTED" })),
     pendingQuizzes: pendingQuizzes.map(({ attempts, ...q }) => ({ ...q, attemptsUsed: attempts.length })),
@@ -328,10 +352,11 @@ export async function getMentorAnalytics(actor: Actor) {
     isLatest: true,
     assignment: { organizationId: actor.organizationId, OR: [{ evaluatorId: actor.userId }, { evaluatorId: null, cohortId: { in: mentorCohorts } }] },
   };
-  const [pendingReviews, revisionRequests, evaluatedThisWeek] = await Promise.all([
+  const [pendingReviews, revisionRequests, evaluatedThisWeek, queue] = await Promise.all([
     prisma.assignmentSubmission.count({ where: { ...reviewWhere, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } } }),
     prisma.assignmentSubmission.count({ where: { ...reviewWhere, status: "REVISION_REQUESTED" } }),
     prisma.submissionEvaluation.count({ where: { evaluatorId: actor.userId, evaluatedAt: { gte: new Date(Date.now() - 7 * 86400_000) } } }),
+    waitingSubmissions({ assignment: reviewWhere.assignment }),
   ]);
   const interns = internIds.map((id) => {
     const row = internRows.find((r) => r.userId === id)!;
@@ -340,7 +365,7 @@ export async function getMentorAnalytics(actor: Actor) {
     return { id, name: row.user.name, email: row.user.email, cohort: row.cohort, completion: p.completion, quizAverage: p.quizAverage, assignmentAverage: p.assignmentAverage, needsSupport };
   });
   interns.sort((a, b) => Number(b.needsSupport) - Number(a.needsSupport) || a.completion - b.completion);
-  return { totals: { interns: interns.length, pendingReviews, revisionRequests, evaluatedThisWeek }, interns };
+  return { totals: { interns: interns.length, pendingReviews, revisionRequests, evaluatedThisWeek }, interns, queue };
 }
 
 /** CSV export of a cohort report. Requires `reports:export` and is audited. */

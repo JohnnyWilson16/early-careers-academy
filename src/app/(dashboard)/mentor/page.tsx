@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { requirePageActor } from "@/lib/auth/page-guard";
 import { getMentorAnalytics } from "@/server/services/analytics-service";
-import { formatPercent } from "@/lib/utils/format";
+import { formatDays, formatPercent, plural } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
-import { Stat, StatGrid } from "@/components/shared/stat";
 import { EmptyState } from "@/components/shared/empty-state";
+import { WorkItem, WorkList } from "@/components/shared/work-list";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata = { title: "Mentor overview" };
@@ -15,23 +14,45 @@ export default async function MentorDashboard() {
   const actor = await requirePageActor("MENTOR");
   const d = await getMentorAnalytics(actor);
   const support = d.interns.filter((i) => i.needsSupport);
+  const now = new Date();
+  const next = d.queue[0];
+  const more = d.totals.pendingReviews - d.queue.length;
   return (
     <>
       <PageHeader
         title="Overview"
-        description="Your interns and review work."
+        description={`${plural(d.totals.interns, "intern")} assigned to you. ${plural(d.totals.evaluatedThisWeek, "evaluation")} done in the last 7 days.`}
         actions={
-          <Button asChild>
-            <Link href="/mentor/reviews">Open review queue</Link>
-          </Button>
+          next && (
+            <Button asChild>
+              <Link href={`/mentor/reviews/${next.id}`}>Review next submission</Link>
+            </Button>
+          )
         }
       />
-      <StatGrid className="mb-8">
-        <Stat label="Assigned interns" value={d.totals.interns} />
-        <Stat label="Pending reviews" value={d.totals.pendingReviews} />
-        <Stat label="Revision requests open" value={d.totals.revisionRequests} hint="Waiting for interns" />
-        <Stat label="Evaluated this week" value={d.totals.evaluatedThisWeek} />
-      </StatGrid>
+      <Section title="Waiting for your review" description="Oldest first.">
+        {d.queue.length === 0 ? (
+          <EmptyState title="No submissions wait for you" description="New submissions from your interns appear here." />
+        ) : (
+          <WorkList label="Waiting for your review">
+            {d.queue.map((s) => (
+              <WorkItem
+                key={s.id}
+                href={`/mentor/reviews/${s.id}`}
+                title={`${s.intern.name}: ${s.assignment.title}`}
+                detail={[s.status === "UNDER_REVIEW" ? "You started this review" : "Not started", s.isLate ? "submitted late" : null].filter(Boolean).join(" · ")}
+                note={`Waiting ${formatDays(s.submittedAt, now)}`}
+              />
+            ))}
+            {more > 0 && <WorkItem href="/mentor/reviews" title={`${plural(more, "more submission")} in the queue`} note="Review queue" />}
+          </WorkList>
+        )}
+        {d.totals.revisionRequests > 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {plural(d.totals.revisionRequests, "revision request")} {d.totals.revisionRequests === 1 ? "waits" : "wait"} for an intern to resubmit.
+          </p>
+        )}
+      </Section>
       <Section title="Interns who may need support" description="Completion below 50% or quiz average below 50%.">
         {support.length === 0 ? (
           <EmptyState title="No interns flagged" description="Everyone is above the support thresholds." />
@@ -51,8 +72,7 @@ export default async function MentorDashboard() {
                   <TableCell>
                     <Link href={`/mentor/interns/${i.id}`} className="font-medium hover:underline">
                       {i.name}
-                    </Link>{" "}
-                    <Badge variant="warning">Needs support</Badge>
+                    </Link>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{i.cohort.name}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatPercent(i.completion)}</TableCell>
