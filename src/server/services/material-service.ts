@@ -131,7 +131,7 @@ export async function requestMaterialUpload(
       createdById: actor.userId,
     },
   });
-  const upload = await getStorage().createUploadUrl(key, input.mimeType, storageTtl());
+  const upload = await getStorage().createUploadUrl(key, input.mimeType, input.sizeBytes, storageTtl());
   return { materialId: material.id, upload };
 }
 

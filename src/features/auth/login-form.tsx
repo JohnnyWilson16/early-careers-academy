@@ -14,9 +14,12 @@ import { FieldError } from "@/components/forms/field";
 
 const schema = z.object({ email: z.string().trim().email("Enter a valid email."), password: z.string().min(1, "Enter your password.") });
 
-/** Only same-site relative paths are accepted as a post-login redirect (no open redirects). */
-function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+/**
+ * Only same-site relative paths are accepted as a post-login redirect (no open redirects).
+ * Browsers read a backslash as a slash and drop tabs and newlines, so a path such as "/<backslash>host" leaves the site.
+ */
+export function safeNext(next: string | null) {
+  return next && /^\/(?![/\\])[^\\\u0000-\u001f\u007f]*$/.test(next) ? next : "/";
 }
 
 export function LoginForm() {

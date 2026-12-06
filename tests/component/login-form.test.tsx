@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth/auth-client", () => ({ authClient: { signIn: { email: (...a: unknown[]) => signInEmail(...a) } } }));
 
-import { LoginForm } from "@/features/auth/login-form";
+import { LoginForm, safeNext } from "@/features/auth/login-form";
 
 describe("LoginForm", () => {
   beforeEach(() => {
@@ -43,5 +43,15 @@ describe("LoginForm", () => {
     await userEvent.type(screen.getByLabelText("Password"), "right-password");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+});
+
+describe("safeNext", () => {
+  it("accepts only paths on this site", () => {
+    expect(safeNext("/intern/quizzes?x=1")).toBe("/intern/quizzes?x=1");
+    // Browsers read a backslash as a slash and drop tabs and newlines, so these leave the site.
+    for (const bad of ["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "https://evil.example", "evil", null]) {
+      expect(safeNext(bad)).toBe("/");
+    }
   });
 });

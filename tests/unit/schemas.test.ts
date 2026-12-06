@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { acceptInvitationSchema, evaluationSchema, questionInputSchema, createSubmissionSchema } from "@/lib/validation/schemas";
+import {
+  acceptInvitationSchema,
+  createCohortSchema,
+  createSubmissionSchema,
+  evaluationSchema,
+  questionInputSchema,
+  updateAssignmentSchema,
+  updateCohortSchema,
+  updateQuizSchema,
+} from "@/lib/validation/schemas";
 
 describe("questionInputSchema", () => {
   const base = { prompt: "What is 2+2?", marks: 1 };
@@ -58,5 +67,18 @@ describe("optional dates", () => {
     expect(createModuleSchema.parse({ title: "Module", availableFrom: "" }).availableFrom).toBeNull();
     expect(createModuleSchema.parse({ title: "Module", availableFrom: "2027-01-01T09:00" }).availableFrom).toBeInstanceOf(Date);
     expect(createModuleSchema.safeParse({ title: "Module", availableFrom: "not a date" }).success).toBe(false);
+  });
+});
+
+describe("update schemas", () => {
+  it("change only the fields that the caller sends", () => {
+    // A partial update must not reset other settings to their create defaults.
+    expect(updateAssignmentSchema.parse({ status: "PUBLISHED" })).toEqual({ status: "PUBLISHED" });
+    expect(updateQuizSchema.parse({ title: "New title" })).toEqual({ title: "New title" });
+    expect(updateCohortSchema.parse({ name: "New name" })).toEqual({ name: "New name" });
+  });
+  it("create schemas keep their defaults", () => {
+    const cohort = createCohortSchema.parse({ name: "Cohort", startDate: "2026-12-01", endDate: "2027-01-15" });
+    expect(cohort.status).toBe("PLANNED");
   });
 });

@@ -51,7 +51,7 @@ export async function requestSubmissionFileUpload(
       sizeBytes: file.sizeBytes,
     },
   });
-  const upload = await getStorage().createUploadUrl(key, file.mimeType, storageTtl());
+  const upload = await getStorage().createUploadUrl(key, file.mimeType, file.sizeBytes, storageTtl());
   return { fileId: record.id, upload };
 }
 

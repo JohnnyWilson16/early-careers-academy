@@ -53,3 +53,7 @@ next-env.d.ts
 /deploy/cloudflare-cron/node_modules
 /deploy/cloudflare-cron/dist
 /deploy/cloudflare-cron/.wrangler
+
+# Cron Worker secrets (deploy/cloudflare-cron/README.md)
+/deploy/cloudflare-cron/secrets.json
+.dev.vars

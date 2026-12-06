@@ -19,7 +19,15 @@ permissions:
 jobs:
   deploy:
     name: Migrate database, configure R2 and Render, deploy, check health
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Deploy only a CI run that a push to main in THIS repository started.
+    # Without these checks, a pull request from a fork whose branch is named "main" matches the
+    # workflow_run branch filter, and this job would run the fork's code with production secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production

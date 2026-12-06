@@ -249,8 +249,18 @@ export async function getAttemptResult(actor: Actor, attemptId: string) {
   }
 
   if (attempt.status === "IN_PROGRESS") throw new InvalidStateError("This attempt is still in progress.");
-  const released = staffView || isResultReleased(attempt.quiz.resultVisibility, attempt.quiz.availableUntil, new Date());
-  const showAnswers = staffView || (released && attempt.quiz.showCorrectAnswers);
+  const now = new Date();
+  const released = staffView || isResultReleased(attempt.quiz.resultVisibility, attempt.quiz.availableUntil, now);
+  // An intern who can still start an attempt must not see the answer key: the next attempt would be a copy.
+  let answersHeld = false;
+  if (!staffView && released && attempt.quiz.showCorrectAnswers) {
+    const closed = attempt.quiz.availableUntil !== null && now >= attempt.quiz.availableUntil;
+    if (!closed) {
+      const used = await prisma.quizAttempt.count({ where: { quizId: attempt.quizId, userId: attempt.userId } });
+      answersHeld = used < attempt.quiz.maxAttempts;
+    }
+  }
+  const showAnswers = staffView || (released && attempt.quiz.showCorrectAnswers && !answersHeld);
 
   const base = {
     id: attempt.id,
@@ -261,6 +271,7 @@ export async function getAttemptResult(actor: Actor, attemptId: string) {
     startedAt: attempt.startedAt,
     submittedAt: attempt.submittedAt,
     resultReleased: released,
+    answersHeld,
   };
   if (!released) return { ...base, score: null, maxScore: null, percentage: null, passed: null, questions: null };
 

@@ -17,7 +17,8 @@ export interface StoredObjectInfo {
 
 /** Private object storage port. Implementations must never return a permanent public URL. */
 export interface StorageDriver {
-  createUploadUrl(key: string, contentType: string, ttlSeconds: number): Promise<SignedUpload>;
+  /** The signed URL accepts only a body of exactly `sizeBytes` with this content type. */
+  createUploadUrl(key: string, contentType: string, sizeBytes: number, ttlSeconds: number): Promise<SignedUpload>;
   createDownloadUrl(key: string, fileName: string, ttlSeconds: number): Promise<string>;
   headObject(key: string): Promise<StoredObjectInfo | null>;
   deleteObject(key: string): Promise<void>;

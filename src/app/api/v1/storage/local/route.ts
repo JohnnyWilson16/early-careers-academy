@@ -22,6 +22,7 @@ export async function PUT(req: Request) {
   if (req.headers.get("content-type") !== payload.ct) return deny(403, "Content type does not match the upload link.");
   const buf = Buffer.from(await req.arrayBuffer());
   if (buf.length > maxUploadBytes()) return deny(403, "File is too large.");
+  if (payload.sz !== undefined && buf.length !== payload.sz) return deny(403, "File size does not match the upload link.");
   await driver.write(payload.k, buf);
   return new Response(null, { status: 200 });
 }

@@ -85,9 +85,11 @@ const cohortBase = z.object({
   description: optionalText(2000),
   startDate: isoDate,
   endDate: isoDate,
-  status: z.enum(["PLANNED", "ACTIVE", "COMPLETED", "ARCHIVED"]).default("PLANNED"),
+  status: z.enum(["PLANNED", "ACTIVE", "COMPLETED", "ARCHIVED"]),
 });
-export const createCohortSchema = cohortBase.refine((v) => v.endDate >= v.startDate, {
+// Defaults belong to the create schemas only: Zod 4 keeps .default() through .partial(),
+// so a default on the base would reset the field on every partial update.
+export const createCohortSchema = cohortBase.extend({ status: cohortBase.shape.status.default("PLANNED") }).refine((v) => v.endDate >= v.startDate, {
   path: ["endDate"],
   message: "End date must be on or after the start date.",
 });
@@ -171,13 +173,20 @@ const quizSettings = z.object({
   maxAttempts: z.number().int().min(1).max(20),
   availableFrom: optionalDate,
   availableUntil: optionalDate,
-  shuffleQuestions: z.boolean().default(false),
-  shuffleOptions: z.boolean().default(false),
-  resultVisibility: z.enum(["IMMEDIATE", "AFTER_CLOSE", "HIDDEN"]).default("IMMEDIATE"),
-  showCorrectAnswers: z.boolean().default(false),
+  shuffleQuestions: z.boolean(),
+  shuffleOptions: z.boolean(),
+  resultVisibility: z.enum(["IMMEDIATE", "AFTER_CLOSE", "HIDDEN"]),
+  showCorrectAnswers: z.boolean(),
 });
 export const createQuizSchema = quizSettings
-  .extend({ moduleId: z.string().uuid(), questions: z.array(questionInputSchema).max(200).default([]) })
+  .extend({
+    shuffleQuestions: quizSettings.shape.shuffleQuestions.default(false),
+    shuffleOptions: quizSettings.shape.shuffleOptions.default(false),
+    resultVisibility: quizSettings.shape.resultVisibility.default("IMMEDIATE"),
+    showCorrectAnswers: quizSettings.shape.showCorrectAnswers.default(false),
+    moduleId: z.string().uuid(),
+    questions: z.array(questionInputSchema).max(200).default([]),
+  })
   .refine((v) => !v.availableFrom || !v.availableUntil || v.availableUntil > v.availableFrom, {
     path: ["availableUntil"],
     message: "Close time must be after open time.",
@@ -202,11 +211,11 @@ const assignmentBase = z.object({
   allowText: z.boolean(),
   allowUrl: z.boolean(),
   allowFile: z.boolean(),
-  allowLateSubmissions: z.boolean().default(false),
+  allowLateSubmissions: z.boolean(),
   evaluatorId: optionalUuid,
 });
 export const createAssignmentSchema = assignmentBase
-  .extend({ moduleId: z.string().uuid(), cohortId: z.string().uuid() })
+  .extend({ allowLateSubmissions: assignmentBase.shape.allowLateSubmissions.default(false), moduleId: z.string().uuid(), cohortId: z.string().uuid() })
   .refine((v) => v.allowText || v.allowUrl || v.allowFile, {
     path: ["allowText"],
     message: "Allow at least one submission format.",
