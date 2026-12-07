@@ -7,6 +7,7 @@ import type { z } from "zod";
 import { toast } from "sonner";
 import { createModuleSchema, createProgramSchema } from "@/lib/validation/schemas";
 import { api, errorMessage } from "@/lib/api-client";
+import { fromLocalInput } from "@/lib/utils/datetime-local";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,7 +75,7 @@ export function AddModuleForm({ programId }: { programId: string }) {
     try {
       await api(`/api/v1/programs/${programId}/modules`, {
         method: "POST",
-        body: { ...values, availableFrom: values.availableFrom ? new Date(String(values.availableFrom)).toISOString() : null },
+        body: { ...values, availableFrom: fromLocalInput(values.availableFrom ? String(values.availableFrom) : null) },
       });
       toast.success("Module added");
       form.reset();

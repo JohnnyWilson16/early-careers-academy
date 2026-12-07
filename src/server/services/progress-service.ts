@@ -44,6 +44,8 @@ export interface InternProgress {
   assignmentsEvaluated: number;
 }
 
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10 : null);
+
 function pct(done: number, total: number): number {
   return total === 0 ? 0 : Math.round((done / total) * 1000) / 10;
 }
@@ -176,7 +178,6 @@ export async function computeProgressForInterns(
       const max = assignmentMax.get(sub.assignmentId);
       if (sub.evaluation?.score !== null && sub.evaluation?.score !== undefined && max) assignmentScores.push((sub.evaluation.score / max) * 100);
     }
-    const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10 : null);
     const quizzesCompleted = myAttempts.length;
 
     result.set(internId, {
