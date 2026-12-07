@@ -33,6 +33,7 @@ flowchart LR
 | Variable | Production value |
 |---|---|
 | `DATABASE_URL` | Pooled connection string. Add `?sslmode=require` when the provider needs TLS. With a transaction pooler (PgBouncer, Supabase pooler), use the pooled URL for the app and a direct URL when you run migrations. |
+| `DATABASE_POOL_MAX` | Optional. Connections per app instance, default 10. Keep `instances × DATABASE_POOL_MAX` below the database connection limit. The free-tier deploy sets 25. |
 | `BETTER_AUTH_SECRET` | 32+ random characters (`openssl rand -base64 48`). Rotating it signs out every user. |
 | `BETTER_AUTH_URL`, `APP_URL` | The public HTTPS origin, for example `https://training.example.com`. Used for cookies, invitation links and the CSRF origin check. |
 | `STORAGE_DRIVER` | `s3` (the `local` driver is refused in production). |
@@ -106,7 +107,8 @@ Prisma migrations only move forward. Write each migration so the previous app ve
 - Each container opens a connection pool. Keep `containers × pool size` below the database connection limit, or put a pooler in front of PostgreSQL.
 - Indexes follow the main query patterns (see `docs/database.md`). Lists use cursor pagination with a maximum page size of 100.
 - Dashboards compute progress with a fixed number of queries per request. For very large organizations, move the cohort analytics into a scheduled summary table (see Known limitations).
-- The application has not been load tested. Run a load test against your target size before you rely on a capacity number.
+- Set `DATABASE_POOL_MAX` (default 10). A load test showed that this pool is the first limit on throughput: 40 connections served 3 to 4 times the requests of 10. See `docs/architecture.md`, section 8, for the numbers and the method.
+- The load test ran on a developer machine, not on the production instance. Repeat it against your own instance size before you rely on a capacity number.
 
 ## 8. Logging and monitoring
 

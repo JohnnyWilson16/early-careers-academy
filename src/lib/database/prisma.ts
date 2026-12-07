@@ -10,6 +10,9 @@ function createClient() {
     // pg closes an idle connection after 10 s by default. A new connection to a remote database costs a
     // TCP + TLS + auth handshake, so a user who pauses between clicks paid it on almost every request.
     idleTimeoutMillis: 60_000,
+    // Connections per app instance. One page runs several queries at once, so this caps how many
+    // requests one instance serves in parallel. Keep (instances x this) under the database's connection limit.
+    max: Number(process.env.DATABASE_POOL_MAX) || 10,
     keepAlive: true,
   });
   return new PrismaClient({ adapter });

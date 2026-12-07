@@ -131,6 +131,8 @@ jobs:
           set_var HOSTNAME 0.0.0.0
           set_var NEXT_TELEMETRY_DISABLED 1
           set_var DATABASE_URL "$DATABASE_URL"
+          # Connections per instance. Measured: this pool, not the CPU, capped throughput (docs/architecture.md, section 8).
+          set_var DATABASE_POOL_MAX 25
           set_var BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET"
           set_var BETTER_AUTH_URL "$APP_URL"
           set_var APP_URL "$APP_URL"
