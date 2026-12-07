@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { prisma, type Db } from "@/lib/database/prisma";
-import { ForbiddenError, InvalidStateError, NotFoundError } from "@/server/errors/app-error";
+import { NotFoundError } from "@/server/errors/app-error";
 import type { CohortMemberRole } from "@/generated/prisma/client";
 import type { Actor } from "./actor";
 import { hasRole, isAdmin, requirePermission } from "./guards";
@@ -164,12 +164,4 @@ export function canEvaluate(
     return true;
   }
   return false;
-}
-
-export function assertState(condition: boolean, message: string): asserts condition {
-  if (!condition) throw new InvalidStateError(message);
-}
-
-export function assertOwn(condition: boolean): asserts condition {
-  if (!condition) throw new ForbiddenError();
 }

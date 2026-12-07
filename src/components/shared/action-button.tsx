@@ -15,7 +15,6 @@ export function ActionButton({
   body,
   success,
   confirm,
-  redirectTo,
   children,
   ...props
 }: Omit<ButtonProps, "onClick"> & {
@@ -24,7 +23,6 @@ export function ActionButton({
   body?: unknown;
   success: string;
   confirm?: string;
-  redirectTo?: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -38,7 +36,6 @@ export function ActionButton({
           try {
             await api(path, { method, body });
             toast.success(success);
-            if (redirectTo) router.push(redirectTo);
             router.refresh();
           } catch (err) {
             toast.error(errorMessage(err));

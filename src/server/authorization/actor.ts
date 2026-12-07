@@ -5,7 +5,6 @@ import { getAuth } from "@/lib/auth/auth";
 import { env } from "@/lib/config/env";
 import { clientIpFromHeaders } from "@/lib/http/client-ip";
 import { prisma } from "@/lib/database/prisma";
-import { UnauthenticatedError } from "@/server/errors/app-error";
 import { ROLE_KEYS, type PermissionKey, type RoleKey } from "./permissions";
 
 /** The verified identity behind a request. Built only from the database, never from client input. */
@@ -50,9 +49,3 @@ export async function getActorFromHeaders(h: Headers): Promise<Actor | null> {
 export const getCurrentActor = cache(async (): Promise<Actor | null> => {
   return getActorFromHeaders(await headers());
 });
-
-export async function requireCurrentActor(): Promise<Actor> {
-  const actor = await getCurrentActor();
-  if (!actor) throw new UnauthenticatedError();
-  return actor;
-}

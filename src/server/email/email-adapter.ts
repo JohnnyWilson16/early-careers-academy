@@ -7,33 +7,15 @@ export interface EmailMessage {
   text: string;
 }
 
-/** Email delivery port. Swap the implementation (SES, Postmark, SMTP) without touching business code. */
-export interface EmailAdapter {
-  send(message: EmailMessage): Promise<void>;
-}
-
-/** Development adapter: writes the email to the structured log so links (invites, resets) are visible. */
-class ConsoleEmailAdapter implements EmailAdapter {
-  async send(message: EmailMessage) {
-    logger.info("email.sent", { driver: "console", to: message.to, subject: message.subject, text: message.text });
-  }
-}
-
-class NoopEmailAdapter implements EmailAdapter {
-  async send() {}
-}
-
-let adapter: EmailAdapter | undefined;
-
-export function getEmailAdapter(): EmailAdapter {
-  if (!adapter) adapter = process.env.EMAIL_DRIVER === "none" ? new NoopEmailAdapter() : new ConsoleEmailAdapter();
-  return adapter;
-}
-
-/** Sends email without letting a delivery failure break the core workflow. Failures are logged. */
+/**
+ * Sends email without letting a delivery failure break the core workflow. Failures are logged.
+ * EMAIL_DRIVER=console writes the email to the log (development), EMAIL_DRIVER=none drops it.
+ * ponytail: no provider yet, add an adapter here when one is chosen.
+ */
 export async function sendEmailSafely(message: EmailMessage) {
+  if (process.env.EMAIL_DRIVER === "none") return;
   try {
-    await getEmailAdapter().send(message);
+    logger.info("email.sent", { driver: "console", to: message.to, subject: message.subject, text: message.text });
   } catch (err) {
     logger.error("email.failed", { to: message.to, subject: message.subject, err });
   }

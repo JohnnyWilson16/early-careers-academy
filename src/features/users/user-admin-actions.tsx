@@ -15,14 +15,14 @@ const ROLES = [
   { key: "INTERN", label: "Intern" },
 ] as const;
 
-export function RoleEditor({ userId, roles, disabled }: { userId: string; roles: string[]; disabled?: boolean }) {
+export function RoleEditor({ userId, roles }: { userId: string; roles: string[] }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>(roles);
   const [pending, start] = useTransition();
   const changed = selected.slice().sort().join() !== roles.slice().sort().join();
   return (
     <div className="space-y-3">
-      <fieldset className="grid grid-cols-2 gap-2" disabled={disabled || pending}>
+      <fieldset className="grid grid-cols-2 gap-2" disabled={pending}>
         <legend className="sr-only">Roles</legend>
         {ROLES.map((r) => (
           <div key={r.key} className="flex items-center gap-2">
@@ -37,7 +37,7 @@ export function RoleEditor({ userId, roles, disabled }: { userId: string; roles:
       </fieldset>
       <Button
         size="sm"
-        disabled={!changed || selected.length === 0 || pending || disabled}
+        disabled={!changed || selected.length === 0 || pending}
         onClick={() =>
           start(async () => {
             try {
