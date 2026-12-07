@@ -191,13 +191,58 @@ A module with zero items counts as complete only when it has no items, and it do
 
 ## 8. Scalability
 
-- Stateless app servers. Sessions, rate limits, files and jobs do not live in process memory.
-- Prisma with `@prisma/adapter-pg` pool. Use a pooler (PgBouncer, Neon, RDS Proxy) for many instances.
+### Design
+
+- Stateless app servers. Sessions, rate limits, files and jobs do not live in process memory, so more instances can run behind a load balancer with no code change.
+- Prisma with the `@prisma/adapter-pg` pool. Use a pooler (PgBouncer, Neon, RDS Proxy) for many instances.
 - Cursor pagination (`?cursor=&limit=`) on every list endpoint. Max page size 100.
 - Indexes follow the real query filters (see `docs/database.md`).
-- Dashboards use aggregate queries (`count`, `groupBy`, `avg`) instead of loading rows.
-- Background work runs through `npm run jobs:run` from a scheduler (cron, ECS scheduled task, Kubernetes CronJob).
-- No load test has been run. Capacity claims need one.
+- Each page runs a fixed number of queries. The number does not grow with interns or cohorts. Independent queries run in parallel.
+- Background work runs through `POST /api/internal/jobs` (cron Worker) or `npm run jobs:run` (any scheduler).
+
+### Load test (December 2026)
+
+Method: production build on a developer machine, PostgreSQL behind `scripts/latency-relay.mjs` (20 ms each way, so one query costs 40 ms as with a remote database), ApacheBench with a signed-in session. Data: 300 interns in one cohort, 7,300 completion rows, 15,000 notifications.
+
+| Request | Pool of 10 | Pool of 40 |
+|---|---|---|
+| `GET /api/v1/me` | 28 requests/s | 107 requests/s |
+| Intern home page | 7 pages/s | 29 pages/s |
+| Admin overview | 7 pages/s | 23 pages/s |
+
+Values are the throughput at 40 concurrent clients. No request failed. With a pool of 10, throughput stopped at 10 clients and the wait grew in a straight line: requests queued for a connection. The connection pool was the first limit, not the CPU. `DATABASE_POOL_MAX` sets it.
+
+Data volume, one request at a time, 3,000 interns in one cohort (72,000 completion rows, 150,000 notifications):
+
+| Page | Time | HTML size |
+|---|---|---|
+| Admin overview | 614 ms | 39 kB |
+| Cohort report | 974 ms | 8.7 MB |
+| Cohort detail (members) | 801 ms | 7.5 MB |
+| Mentor intern list | 984 ms | 8.2 MB |
+| Cohort CSV export | 726 ms | 210 kB |
+
+The queries hold at this size. The pages that list every intern of a cohort do not: their HTML grows by about 2.9 kB for each intern.
+
+These numbers come from a developer machine. They show which limit comes first and how the system scales. They are not a capacity figure for the production instance, which has less CPU.
+
+### Limits, in the order they arrive
+
+| # | Limit | State | Change it when |
+|---|---|---|---|
+| 1 | Connection pool per instance | Fixed: `DATABASE_POOL_MAX`, 25 in production | Requests wait while CPU is idle. Raise it, within the database connection limit. |
+| 2 | One small instance that sleeps (Render free tier) | Open, infrastructure only | The first real cohort starts. Use a paid instance, then add instances. |
+| 3 | Per-cohort tables render every intern (cohort report, cohort detail, mentor lists) | Open | A cohort passes about 200 interns (about 600 kB a page). Paginate these tables. |
+| 4 | Progress is computed from rows on each request | Open, 614 ms at 3,000 interns | Admin overview passes 1 second. Add the cache named below, or a summary table that a job fills. |
+| 5 | Abandoned uploads are never deleted | Open | Storage grows faster than submissions. Add a job that deletes `PENDING` files older than one day. |
+| 6 | Email goes to the log | Open | Before password reset is offered to users. Add a provider in `email-adapter.ts`. |
+
+### Caching strategy
+
+- **Inside one request:** React `cache()` shares the signed-in actor, the user's cohort ids and the unread notification count between the layout and the page. This is the only application cache.
+- **Browser and CDN:** build assets have hashed names and are cached as immutable. Pages and API responses are `no-store`, because every response depends on the user and the role.
+- **Across requests: none, by decision.** Roles, permissions, deactivation, cohort scope, quiz state and submission state must apply on the next request. A cache here would delay a revoked access. For the same reason the session cookie cache of Better Auth stays off.
+- **First cache to add (limit 4):** the cohort summary rows of the admin overview. Key: organization id. Lifetime: 60 seconds. Only administrators read it, and it holds no per-user scope. Do not cache the "Needs attention" queue on the same page: it must be current. The load test shows this cache is not needed yet.
 
 ## 9. Testing strategy
 
