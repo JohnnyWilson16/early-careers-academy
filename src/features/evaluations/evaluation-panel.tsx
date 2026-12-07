@@ -21,6 +21,7 @@ interface Values {
 export function EvaluationPanel({ submissionId, maxMarks, status, nextHref }: { submissionId: string; maxMarks: number; status: string; nextHref?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const form = useForm<Values>({ defaultValues: { decision: "", score: "", feedback: "" } });
   const decision = useWatch({ control: form.control, name: "decision" });
 
@@ -42,25 +43,28 @@ export function EvaluationPanel({ submissionId, maxMarks, status, nextHref }: { 
   }
 
   async function startReview() {
+    setStarting(true);
     try {
       await api(`/api/v1/submissions/${submissionId}/review`, { method: "POST" });
       toast.success("Marked as under review");
       router.refresh();
     } catch (err) {
       toast.error(errorMessage(err));
+    } finally {
+      setStarting(false);
     }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Evaluate</CardTitle>
+        <CardTitle as="h2">Evaluate</CardTitle>
       </CardHeader>
       <CardContent>
         {status === "SUBMITTED" && (
           <div className="mb-4 flex items-center justify-between gap-2 rounded-md bg-muted/60 px-3 py-2 text-sm">
             <span>Let the intern know you started reviewing.</span>
-            <Button size="sm" variant="outline" onClick={startReview}>
+            <Button size="sm" variant="outline" disabled={starting} onClick={startReview}>
               Start review
             </Button>
           </div>

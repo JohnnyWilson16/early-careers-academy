@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
-export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function DashboardError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -13,7 +13,7 @@ export default function DashboardError({ error, reset }: { error: Error & { dige
         An unexpected error occurred. Try again. If the problem continues, contact your administrator
         {error.digest ? ` and give this reference: ${error.digest}` : ""}.
       </p>
-      <Button className="mt-6" onClick={reset}>
+      <Button className="mt-6" onClick={() => retry()}>
         Try again
       </Button>
     </div>

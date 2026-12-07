@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { prisma, type Db } from "@/lib/database/prisma";
 import type { NotificationType } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authorization/actor";
@@ -46,13 +47,18 @@ export async function internIdsInCohorts(db: Db, cohortIds: string[]): Promise<s
   return [...new Set(rows.map((r) => r.userId))];
 }
 
+/** Shared inside one page render: the header bell and the notifications page show the same number. */
+export const unreadNotificationCount = cache((userId: string) => prisma.notification.count({ where: { userId, readAt: null } }));
+
 export async function listNotifications(actor: Actor, p: Pagination, unreadOnly = false) {
-  const rows = await prisma.notification.findMany({
-    where: { userId: actor.userId, ...(unreadOnly ? { readAt: null } : {}) },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    ...cursorArgs(p),
-  });
-  const unreadCount = await prisma.notification.count({ where: { userId: actor.userId, readAt: null } });
+  const [rows, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: { userId: actor.userId, ...(unreadOnly ? { readAt: null } : {}) },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...cursorArgs(p),
+    }),
+    unreadNotificationCount(actor.userId),
+  ]);
   return { ...toPage(rows, p), unreadCount };
 }
 

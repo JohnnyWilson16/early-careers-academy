@@ -37,7 +37,7 @@ export default async function UserDetailPage({ params }: PageProps<"/admin/users
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Roles</CardTitle>
+            <CardTitle as="h2">Roles</CardTitle>
           </CardHeader>
           <CardContent>
             <RoleEditor userId={user.id} roles={user.roles} />
@@ -46,7 +46,7 @@ export default async function UserDetailPage({ params }: PageProps<"/admin/users
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Account</CardTitle>
+            <CardTitle as="h2">Account</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <dl className="grid grid-cols-2 gap-y-1">
@@ -84,7 +84,7 @@ export default async function UserDetailPage({ params }: PageProps<"/admin/users
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Cohorts</CardTitle>
+            <CardTitle as="h2">Cohorts</CardTitle>
           </CardHeader>
           <CardContent>
             {user.cohorts.length === 0 ? (

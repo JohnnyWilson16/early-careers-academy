@@ -22,7 +22,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   const json = (await res.json().catch(() => null)) as { data?: T; error?: { message: string; code: string; details?: never } } | null;
   if (!res.ok) {
     const details = json?.error?.details as { path: string; message: string }[] | undefined;
-    const msg = details?.length ? `${json?.error?.message} ${details.map((d) => d.message).join(" ")}` : json?.error?.message;
+    const msg = details?.length ? `${json?.error?.message} ${details.map((d) => (d.path ? `${d.path}: ${d.message}` : d.message)).join(" ")}` : json?.error?.message;
     throw new ApiClientError(msg ?? "Request failed.", res.status, json?.error?.code ?? "UNKNOWN", details);
   }
   return json?.data as T;

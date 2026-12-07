@@ -20,29 +20,16 @@ export interface Actor {
 }
 
 export async function loadActorByUserId(userId: string): Promise<Actor | null> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      organizationId: true,
-      name: true,
-      email: true,
-      status: true,
-      roles: {
-        select: {
-          role: {
-            select: { key: true, permissions: { select: { permission: { select: { key: true } } } } },
-          },
-        },
-      },
-    },
-  });
+  // Three flat queries in one round trip. One nested select ran five queries one after another,
+  // and every page and every API call pays for this lookup.
+  const [user, roleRows, permissionRows] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, organizationId: true, name: true, email: true, status: true } }),
+    prisma.role.findMany({ where: { users: { some: { userId } } }, select: { key: true } }),
+    prisma.permission.findMany({ where: { roles: { some: { role: { users: { some: { userId } } } } } }, select: { key: true } }),
+  ]);
   if (!user || user.status !== "ACTIVE") return null;
-  const roles = user.roles
-    .map((r) => r.role.key)
-    .filter((k): k is RoleKey => (ROLE_KEYS as readonly string[]).includes(k));
-  const permissions = new Set<PermissionKey>();
-  for (const r of user.roles) for (const p of r.role.permissions) permissions.add(p.permission.key as PermissionKey);
+  const roles = roleRows.map((r) => r.key).filter((k): k is RoleKey => (ROLE_KEYS as readonly string[]).includes(k));
+  const permissions = new Set<PermissionKey>(permissionRows.map((p) => p.key as PermissionKey));
   return { userId: user.id, organizationId: user.organizationId, name: user.name, email: user.email, roles, permissions };
 }
 

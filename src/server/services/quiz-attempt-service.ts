@@ -32,14 +32,24 @@ async function finalizeAttempt(tx: Tx, attemptId: string, status: Exclude<Attemp
   if (attempt.status !== "IN_PROGRESS") return false;
 
   let score = 0;
+  const answerByQuestion = new Map(attempt.answers.map((a) => [a.questionId, a]));
+  // Answers with the same outcome are written with one UPDATE. One UPDATE per answer kept the
+  // transaction open for a round trip per question and could pass Prisma's 5-second limit on a long quiz.
+  const groups = new Map<string, { isCorrect: boolean; marksAwarded: number; ids: string[] }>();
   for (const q of attempt.quiz.questions) {
-    const answer = attempt.answers.find((a) => a.questionId === q.id);
+    const answer = answerByQuestion.get(q.id);
     const correct = q.options.filter((o) => o.isCorrect).map((o) => o.id);
     const result = scoreQuestion(q.type, correct, answer?.selectedOptionIds ?? [], q.marks);
     score += result.marksAwarded;
     if (answer) {
-      await tx.quizAnswer.update({ where: { id: answer.id }, data: { isCorrect: result.isCorrect, marksAwarded: result.marksAwarded } });
+      const key = `${result.isCorrect}:${result.marksAwarded}`;
+      const group = groups.get(key) ?? { isCorrect: result.isCorrect, marksAwarded: result.marksAwarded, ids: [] };
+      group.ids.push(answer.id);
+      groups.set(key, group);
     }
+  }
+  for (const g of groups.values()) {
+    await tx.quizAnswer.updateMany({ where: { id: { in: g.ids } }, data: { isCorrect: g.isCorrect, marksAwarded: g.marksAwarded } });
   }
   const pct = percentage(score, attempt.maxScore);
   const claimed = await tx.quizAttempt.updateMany({
@@ -137,21 +147,33 @@ export async function startAttempt(actor: Actor, quizId: string, random: () => n
   }
 }
 
+/** Status and quiz title only, for a page that decides where to send the intern. Closes an expired attempt. */
+export async function getAttemptHeader(actor: Actor, attemptId: string) {
+  const attempt = await loadOwnAttempt(actor, attemptId);
+  const [closed, quiz] = await Promise.all([
+    closeIfExpired(attempt),
+    prisma.quiz.findUniqueOrThrow({ where: { id: attempt.quizId }, select: { id: true, title: true } }),
+  ]);
+  return { id: attempt.id, status: closed ? ("AUTO_SUBMITTED" as const) : attempt.status, quiz };
+}
+
 /** Attempt for the taking screen. Options never include the `isCorrect` flag. */
 export async function getAttemptForIntern(actor: Actor, attemptId: string) {
   let attempt = await loadOwnAttempt(actor, attemptId);
   if (await closeIfExpired(attempt)) attempt = await loadOwnAttempt(actor, attemptId);
   const layout = attempt.layout as unknown as AttemptLayout;
-  const quiz = await prisma.quiz.findUniqueOrThrow({
-    where: { id: attempt.quizId },
-    select: {
-      id: true,
-      title: true,
-      instructions: true,
-      questions: { select: { id: true, prompt: true, type: true, marks: true, options: { select: { id: true, label: true } } } },
-    },
-  });
-  const answers = await prisma.quizAnswer.findMany({ where: { attemptId }, select: { questionId: true, selectedOptionIds: true } });
+  const [quiz, answers] = await Promise.all([
+    prisma.quiz.findUniqueOrThrow({
+      where: { id: attempt.quizId },
+      select: {
+        id: true,
+        title: true,
+        instructions: true,
+        questions: { select: { id: true, prompt: true, type: true, marks: true, options: { select: { id: true, label: true } } } },
+      },
+    }),
+    prisma.quizAnswer.findMany({ where: { attemptId }, select: { questionId: true, selectedOptionIds: true } }),
+  ]);
   const byId = new Map(quiz.questions.map((q) => [q.id, q]));
   const questions = layout.questions.flatMap((lq) => {
     const q = byId.get(lq.id);
@@ -174,13 +196,17 @@ export async function getAttemptForIntern(actor: Actor, attemptId: string) {
 
 /** Saves answers while the attempt is open. Validates that options belong to their question. */
 export async function saveAnswers(actor: Actor, attemptId: string, answers: { questionId: string; selectedOptionIds: string[] }[]) {
-  const attempt = await loadOwnAttempt(actor, attemptId);
+  // Both reads run together: this path runs on every answer click. The question read is limited to the
+  // quiz of this intern's own attempt, and a missing attempt still fails first with "not found".
+  const [attempt, questions] = await Promise.all([
+    loadOwnAttempt(actor, attemptId),
+    prisma.question.findMany({
+      where: { id: { in: answers.map((a) => a.questionId) }, quiz: { attempts: { some: { id: attemptId, userId: actor.userId } } } },
+      include: { options: { select: { id: true } } },
+    }),
+  ]);
   if (attempt.status !== "IN_PROGRESS") throw new InvalidStateError("This attempt is already submitted.");
   if (await closeIfExpired(attempt)) throw new InvalidStateError("Time is up. The attempt was submitted automatically.");
-  const questions = await prisma.question.findMany({
-    where: { quizId: attempt.quizId, id: { in: answers.map((a) => a.questionId) } },
-    include: { options: { select: { id: true } } },
-  });
   const byId = new Map(questions.map((q) => [q.id, q]));
   for (const a of answers) {
     const q = byId.get(a.questionId);
@@ -191,15 +217,16 @@ export async function saveAnswers(actor: Actor, attemptId: string, answers: { qu
     if (q.type === "SINGLE_CHOICE" && unique.length > 1) throw new ValidationError("Select only one option for single-choice questions.");
     a.selectedOptionIds = unique;
   }
-  await prisma.$transaction(
-    answers.map((a) =>
-      prisma.quizAnswer.upsert({
-        where: { attemptId_questionId: { attemptId, questionId: a.questionId } },
-        create: { attemptId, questionId: a.questionId, selectedOptionIds: a.selectedOptionIds },
-        update: { selectedOptionIds: a.selectedOptionIds },
-      }),
-    ),
+  const upserts = answers.map((a) =>
+    prisma.quizAnswer.upsert({
+      where: { attemptId_questionId: { attemptId, questionId: a.questionId } },
+      create: { attemptId, questionId: a.questionId, selectedOptionIds: a.selectedOptionIds },
+      update: { selectedOptionIds: a.selectedOptionIds },
+    }),
   );
+  // One upsert is atomic by itself, which is the normal case (one click). A transaction adds two round trips.
+  if (upserts.length === 1) await upserts[0];
+  else await prisma.$transaction(upserts);
   return { saved: answers.length, expiresAt: attempt.expiresAt };
 }
 

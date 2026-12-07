@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 import { env } from "@/lib/config/env";
 import type { getProgramForManage } from "@/server/services/program-service";
-import { formatDateTime, formatBytes, humanize } from "@/lib/utils/format";
+import { formatDateTime, formatBytes, humanize, plural } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -34,7 +34,7 @@ export function ProgramEditor({ program, basePath }: { program: Program; basePat
         back={{ href: `${basePath}/programs`, label: "Training programs" }}
         actions={
           <>
-            <ProgramFormDialog basePath={basePath} program={program} />
+            <ProgramFormDialog basePath={basePath} program={{ id: program.id, title: program.title, description: program.description }} />
             {published ? (
               <ActionButton
                 variant="outline"
@@ -157,7 +157,7 @@ export function ProgramEditor({ program, basePath }: { program: Program; basePat
                                 {q.title}
                               </Link>
                               <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                                {q._count.questions} questions <StatusBadge status={q.status} />
+                                {plural(q._count.questions, "question")} <StatusBadge status={q.status} />
                               </span>
                             </li>
                           ))}

@@ -80,7 +80,7 @@ export async function CohortDetail({ actor, cohort, basePath, canManage }: { act
             {members.length === 0 ? (
               <EmptyState title={`No ${title.toLowerCase()} yet`} />
             ) : (
-              <Table>
+              <Table label={title}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>

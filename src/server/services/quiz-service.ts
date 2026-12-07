@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { prisma, type Tx } from "@/lib/database/prisma";
 import type { Prisma, QuestionType, ResultVisibility } from "@/generated/prisma/client";
 import type { Actor } from "@/server/authorization/actor";
@@ -39,18 +40,14 @@ function assertVisibilityRule(visibility: ResultVisibility | undefined, availabl
 }
 
 async function writeQuestions(tx: Tx, quizId: string, questions: QuestionInput[]) {
-  for (const [i, q] of questions.entries()) {
-    await tx.question.create({
-      data: {
-        quizId,
-        type: q.type,
-        prompt: q.prompt,
-        marks: q.marks,
-        position: i,
-        options: { create: q.options.map((o, j) => ({ label: o.label, isCorrect: o.isCorrect, position: j })) },
-      },
-    });
-  }
+  if (questions.length === 0) return;
+  // Two INSERTs for the whole quiz. One create per question cost three round trips each inside the
+  // transaction, and a long quiz could pass Prisma's 5-second transaction limit.
+  const rows = questions.map((q, i) => ({ id: randomUUID(), quizId, type: q.type, prompt: q.prompt, marks: q.marks, position: i }));
+  await tx.question.createMany({ data: rows });
+  await tx.questionOption.createMany({
+    data: questions.flatMap((q, i) => q.options.map((o, j) => ({ questionId: rows[i]!.id, label: o.label, isCorrect: o.isCorrect, position: j }))),
+  });
 }
 
 /** Quizzes whose module belongs to a program the actor can manage. */

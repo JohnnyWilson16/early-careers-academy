@@ -77,10 +77,10 @@ function createAuth() {
 }
 
 type Auth = ReturnType<typeof createAuth>;
-let instance: Auth | undefined;
+// On globalThis for the same reason as the Prisma client: one instance for pages and route handlers.
+const globalForAuth = globalThis as unknown as { betterAuthInstance?: Auth };
 
 /** Lazily created so that `next build` does not need runtime secrets. */
 export function getAuth(): Auth {
-  if (!instance) instance = createAuth();
-  return instance;
+  return (globalForAuth.betterAuthInstance ??= createAuth());
 }

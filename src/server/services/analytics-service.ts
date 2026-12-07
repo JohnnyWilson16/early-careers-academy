@@ -41,9 +41,7 @@ export async function getAdminAnalytics(actor: Actor) {
     prisma.user.count({ where: { organizationId: org, status: "INVITED" } }),
   ]);
 
-  const cohortRows = await Promise.all(
-    activeCohorts.map(async (c) => ({ ...(await cohortSummary(actor, c.id, c.name)), startDate: c.startDate, endDate: c.endDate })),
-  );
+  const cohortRows = (await cohortSummaries(actor, activeCohorts)).map((row, i) => ({ ...row, startDate: activeCohorts[i]!.startDate, endDate: activeCohorts[i]!.endDate }));
   const completedProgramEnrolments = cohortRows.reduce((s, c) => s + c.completedProgramEnrolments, 0);
 
   return {
@@ -64,23 +62,35 @@ export async function getAdminAnalytics(actor: Actor) {
   };
 }
 
-async function cohortSummary(actor: Actor, cohortId: string, name: string) {
-  const interns = await prisma.cohortMember.findMany({ where: { cohortId, role: "INTERN" }, select: { userId: true } });
-  const progress = await computeProgressForInterns(actor.organizationId, interns.map((i) => i.userId));
-  const values = [...progress.values()];
-  const pendingEvaluations = await prisma.assignmentSubmission.count({
-    where: { isLatest: true, status: { in: ["SUBMITTED", "UNDER_REVIEW"] }, assignment: { cohortId } },
+/**
+ * One summary row per cohort, in the given order. The number of queries does not grow with the number of
+ * cohorts: members, progress and waiting counts are each read once for all cohorts. An intern's progress
+ * does not depend on which cohort asks, so each row holds the same values as a per-cohort computation.
+ */
+async function cohortSummaries(actor: Actor, cohorts: { id: string; name: string }[]) {
+  const cohortIds = cohorts.map((c) => c.id);
+  const [members, assignments] = await Promise.all([
+    prisma.cohortMember.findMany({ where: { cohortId: { in: cohortIds }, role: "INTERN" }, select: { cohortId: true, userId: true } }),
+    prisma.assignment.findMany({
+      where: { cohortId: { in: cohortIds } },
+      select: { cohortId: true, _count: { select: { submissions: { where: { isLatest: true, status: { in: [...WAITING] } } } } } },
+    }),
+  ]);
+  const progress = await computeProgressForInterns(actor.organizationId, [...new Set(members.map((m) => m.userId))]);
+  return cohorts.map((c) => {
+    const interns = members.filter((m) => m.cohortId === c.id);
+    const values = interns.map((i) => progress.get(i.userId)!);
+    return {
+      id: c.id,
+      name: c.name,
+      internCount: interns.length,
+      averageCompletion: avg(values.map((v) => v.completion)),
+      averageQuiz: avg(values.flatMap((v) => (v.quizAverage === null ? [] : [v.quizAverage]))),
+      averageAssignment: avg(values.flatMap((v) => (v.assignmentAverage === null ? [] : [v.assignmentAverage]))),
+      pendingEvaluations: assignments.filter((x) => x.cohortId === c.id).reduce((n, x) => n + x._count.submissions, 0),
+      completedProgramEnrolments: values.reduce((n, v) => n + v.programs.filter((p) => p.totalItems > 0 && p.completedItems === p.totalItems).length, 0),
+    };
   });
-  return {
-    id: cohortId,
-    name,
-    internCount: interns.length,
-    averageCompletion: avg(values.map((v) => v.completion)),
-    averageQuiz: avg(values.flatMap((v) => (v.quizAverage === null ? [] : [v.quizAverage]))),
-    averageAssignment: avg(values.flatMap((v) => (v.assignmentAverage === null ? [] : [v.assignmentAverage]))),
-    pendingEvaluations,
-    completedProgramEnrolments: values.reduce((s, v) => s + v.programs.filter((p) => p.totalItems > 0 && p.completedItems === p.totalItems).length, 0),
-  };
 }
 
 /** Per-intern report rows for a cohort. Used by the cohort analytics page and CSV export. */
@@ -93,13 +103,15 @@ export async function getCohortReport(actor: Actor, cohortId: string) {
     orderBy: { user: { name: "asc" } },
   });
   const ids = interns.map((i) => i.user.id);
-  const progress = await computeProgressForInterns(actor.organizationId, ids);
-  const subs = await prisma.assignmentSubmission.groupBy({
-    by: ["internId", "status"],
-    where: { internId: { in: ids }, isLatest: true, assignment: { cohortId } },
-    _count: { _all: true },
-  });
-  const assignmentsInCohort = await prisma.assignment.count({ where: { cohortId, status: "PUBLISHED" } });
+  const [progress, subs, assignmentsInCohort] = await Promise.all([
+    computeProgressForInterns(actor.organizationId, ids),
+    prisma.assignmentSubmission.groupBy({
+      by: ["internId", "status"],
+      where: { internId: { in: ids }, isLatest: true, assignment: { cohortId } },
+      _count: { _all: true },
+    }),
+    prisma.assignment.count({ where: { cohortId, status: "PUBLISHED" } }),
+  ]);
   const rows = interns.map(({ user }) => {
     const p = progress.get(user.id)!;
     const count = (status: string) => subs.find((s) => s.internId === user.id && s.status === status)?._count._all ?? 0;
@@ -139,8 +151,8 @@ export async function getCohortReport(actor: Actor, cohortId: string) {
 export async function getInternAnalytics(actor: Actor, internId: string) {
   const intern = await assertCanViewIntern(actor, internId);
   const self = actor.userId === internId;
-  const progress = (await computeProgressForInterns(actor.organizationId, [internId], { respectResultVisibility: self })).get(internId)!;
-  const [attempts, submissions, cohorts] = await Promise.all([
+  const [progressMap, attempts, submissions, cohorts] = await Promise.all([
+    computeProgressForInterns(actor.organizationId, [internId], { respectResultVisibility: self }),
     prisma.quizAttempt.findMany({
       where: { userId: internId, status: { not: "IN_PROGRESS" } },
       orderBy: { submittedAt: "desc" },
@@ -173,6 +185,7 @@ export async function getInternAnalytics(actor: Actor, internId: string) {
     }),
     prisma.cohortMember.findMany({ where: { userId: internId, role: "INTERN" }, select: { cohort: { select: { id: true, name: true } } } }),
   ]);
+  const progress = progressMap.get(internId)!;
   const now = new Date();
   return {
     intern,
@@ -198,11 +211,12 @@ export async function getInternAnalytics(actor: Actor, internId: string) {
 
 /** Intern dashboard: progress, deadlines, pending work, recent scores and feedback. */
 export async function getInternDashboard(actor: Actor) {
-  const progress = await getMyProgress(actor);
   const now = new Date();
-  const cohorts = await cohortIdsForUser(actor.userId, ["INTERN"]);
-  const moduleWhere = await internModuleWhere(actor);
-  const [assignments, quizzes, feedback, recentAttempts, inProgressAttempt, myCohorts] = await Promise.all([
+  // Progress is independent of the lists below, so it runs beside them and not before them.
+  const progressPromise = getMyProgress(actor);
+  const [cohorts, moduleWhere] = await Promise.all([cohortIdsForUser(actor.userId, ["INTERN"]), internModuleWhere(actor)]);
+  const [progress, assignments, quizzes, feedback, recentAttempts, inProgressAttempt, myCohorts] = await Promise.all([
+    progressPromise,
     prisma.assignment.findMany({
       where: { status: "PUBLISHED", cohortId: { in: cohorts }, module: { isPublished: true, program: { status: "PUBLISHED" } } },
       orderBy: { dueAt: "asc" },
@@ -291,20 +305,25 @@ export async function getTrainerAnalytics(actor: Actor) {
   const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000);
   const uniqueInterns = [...new Set(internRows.map((r) => r.userId))];
   const activeThisWeek = new Set(internRows.filter((r) => r.user.lastLoginAt && r.user.lastLoginAt > weekAgo).map((r) => r.userId)).size;
-  const progress = await computeProgressForInterns(actor.organizationId, uniqueInterns);
-
-  const quizzes = await prisma.quiz.findMany({
-    where: { organizationId: actor.organizationId, status: "PUBLISHED", module: { program: { cohorts: { some: { cohortId: { in: ids } } } } } },
-    select: { id: true, title: true, passingPercent: true },
-    take: 50,
-  });
-  const quizStats = await prisma.quizAttempt.groupBy({
-    by: ["quizId"],
-    where: { quizId: { in: quizzes.map((q) => q.id) }, status: { not: "IN_PROGRESS" }, userId: { in: uniqueInterns } },
-    _avg: { percentage: true },
-    _count: { _all: true },
-  });
-  const [pendingReviews, draftQuizzes, draftAssignments] = await Promise.all([
+  // Progress, the quiz figures and the three counts are independent: they run side by side.
+  const quizFigures = prisma.quiz
+    .findMany({
+      where: { organizationId: actor.organizationId, status: "PUBLISHED", module: { program: { cohorts: { some: { cohortId: { in: ids } } } } } },
+      select: { id: true, title: true, passingPercent: true },
+      take: 50,
+    })
+    .then(async (quizzes) => ({
+      quizzes,
+      quizStats: await prisma.quizAttempt.groupBy({
+        by: ["quizId"],
+        where: { quizId: { in: quizzes.map((q) => q.id) }, status: { not: "IN_PROGRESS" }, userId: { in: uniqueInterns } },
+        _avg: { percentage: true },
+        _count: { _all: true },
+      }),
+    }));
+  const [progress, { quizzes, quizStats }, pendingReviews, draftQuizzes, draftAssignments] = await Promise.all([
+    computeProgressForInterns(actor.organizationId, uniqueInterns),
+    quizFigures,
     prisma.assignmentSubmission.count({ where: { isLatest: true, status: { in: ["SUBMITTED", "UNDER_REVIEW"] }, assignment: { cohortId: { in: ids } } } }),
     prisma.quiz.count({ where: { createdById: actor.userId, status: "DRAFT" } }),
     prisma.assignment.count({ where: { createdById: actor.userId, status: "DRAFT" } }),
@@ -349,12 +368,12 @@ export async function getMentorAnalytics(actor: Actor) {
     select: { userId: true, cohort: { select: { id: true, name: true, startDate: true, endDate: true, status: true } }, user: { select: { name: true, email: true } } },
   });
   const internIds = [...new Set(internRows.map((r) => r.userId))];
-  const progress = await computeProgressForInterns(actor.organizationId, internIds);
   const reviewWhere = {
     isLatest: true,
     assignment: { organizationId: actor.organizationId, OR: [{ evaluatorId: actor.userId }, { evaluatorId: null, cohortId: { in: mentorCohorts } }] },
   };
-  const [pendingReviews, revisionRequests, evaluatedThisWeek, queue] = await Promise.all([
+  const [progress, pendingReviews, revisionRequests, evaluatedThisWeek, queue] = await Promise.all([
+    computeProgressForInterns(actor.organizationId, internIds),
     prisma.assignmentSubmission.count({ where: { ...reviewWhere, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } } }),
     prisma.assignmentSubmission.count({ where: { ...reviewWhere, status: "REVISION_REQUESTED" } }),
     prisma.submissionEvaluation.count({ where: { evaluatorId: actor.userId, evaluatedAt: { gte: new Date(Date.now() - 7 * 86400_000) } } }),

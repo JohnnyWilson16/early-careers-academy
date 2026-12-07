@@ -68,7 +68,15 @@ const emptyQuestion = (): QuestionValue => ({
   ],
 });
 
-function OptionsEditor({ control, register, qIndex, type }: { control: Control<QuizFormValues>; register: UseFormRegister<QuizFormValues>; qIndex: number; type: QuestionValue["type"] }) {
+/** The running total watches the questions on its own, so a keystroke re-renders this line and not the whole form. */
+function TotalMarks({ control }: { control: Control<QuizFormValues> }) {
+  const questions = useWatch({ control, name: "questions" });
+  return <>{questions.reduce((s, q) => s + (Number(q.marks) || 0), 0)}</>;
+}
+
+function OptionsEditor({ control, register, qIndex }: { control: Control<QuizFormValues>; register: UseFormRegister<QuizFormValues>; qIndex: number }) {
+  // Watches only this question's type: a keystroke elsewhere does not re-render these options.
+  const type: QuestionValue["type"] = useWatch({ control, name: `questions.${qIndex}.type` }) ?? "SINGLE_CHOICE";
   const { fields, append, remove } = useFieldArray({ control, name: `questions.${qIndex}.options` });
   return (
     <fieldset className="space-y-2">
@@ -93,6 +101,7 @@ function OptionsEditor({ control, register, qIndex, type }: { control: Control<Q
 export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: string; moduleId?: string; quiz?: QuizBuilderInitial; locked?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
   const form = useForm<QuizFormValues>({
     defaultValues: quiz
       ? {
@@ -127,8 +136,6 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
         },
   });
   const questions = useFieldArray({ control: form.control, name: "questions" });
-  const watched = useWatch({ control: form.control, name: "questions" });
-  const total = watched.reduce((s, q) => s + (Number(q.marks) || 0), 0);
 
   async function onSubmit(v: QuizFormValues) {
     setError(null);
@@ -160,9 +167,10 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
         toast.success("Quiz saved");
         router.refresh();
       } else {
-        const created = await api<{ id: string }>("/api/v1/quizzes", { method: "POST", body: { ...settings, moduleId, questions: qs } });
+        const row = await api<{ id: string }>("/api/v1/quizzes", { method: "POST", body: { ...settings, moduleId, questions: qs } });
         toast.success("Quiz created as a draft");
-        router.push(`${basePath}/quizzes/${created.id}`);
+        setCreated(true); // stays disabled while the next page loads, so a second click cannot create a copy
+        router.push(`${basePath}/quizzes/${row.id}`);
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -174,7 +182,7 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" noValidate>
       <Card>
         <CardHeader>
-          <CardTitle>Settings</CardTitle>
+          <CardTitle as="h2">Settings</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
@@ -208,10 +216,10 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
               <option value="HIDDEN">Hidden from interns</option>
             </NativeSelect>
           </Field>
-          <Field label="Opens (optional)" htmlFor="availableFrom">
+          <Field label="Opens (optional)" htmlFor="availableFrom" hint="In your local time. The portal shows times in UTC.">
             <Input id="availableFrom" type="datetime-local" {...r("availableFrom")} />
           </Field>
-          <Field label="Closes (optional)" htmlFor="availableUntil">
+          <Field label="Closes (optional)" htmlFor="availableUntil" hint="In your local time. The portal shows times in UTC.">
             <Input id="availableUntil" type="datetime-local" {...r("availableUntil")} />
           </Field>
           <div className="flex flex-col gap-2 md:col-span-2">
@@ -231,7 +239,7 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">
-            Questions ({questions.fields.length}), total marks {total}
+            Questions ({questions.fields.length}), total marks <TotalMarks control={form.control} />
           </h2>
         </div>
         {locked && <Alert variant="warning" className="mb-3">Interns have started this quiz. Questions are locked to protect results. You can still change settings.</Alert>}
@@ -259,7 +267,7 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
                     <Input id={`q-${qi}-marks`} type="number" min={1} max={100} {...r(`questions.${qi}.marks`)} />
                   </Field>
                 </div>
-                <OptionsEditor control={form.control} register={r} qIndex={qi} type={watched[qi]?.type ?? "SINGLE_CHOICE"} />
+                <OptionsEditor control={form.control} register={r} qIndex={qi} />
               </CardContent>
             </Card>
           ))}
@@ -270,8 +278,8 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
       </div>
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="flex justify-end">
-        <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Saving…" : quiz ? "Save quiz" : "Create quiz"}
+        <Button type="submit" disabled={form.formState.isSubmitting || created}>
+          {form.formState.isSubmitting || created ? "Saving…" : quiz ? "Save quiz" : "Create quiz"}
         </Button>
       </div>
     </form>

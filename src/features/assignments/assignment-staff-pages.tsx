@@ -6,7 +6,7 @@ import { isAdmin } from "@/server/authorization/guards";
 import { cohortIdsForUser, loadModuleForManage } from "@/server/authorization/scope";
 import { getAssignment, loadAssignmentForManage, type listAssignments, type ReferenceFile } from "@/server/services/assignment-service";
 import { loadOr404 } from "@/lib/auth/page-guard";
-import { formatBytes, formatDateTime } from "@/lib/utils/format";
+import { formatDateTime } from "@/lib/utils/format";
 import { PlainText } from "@/components/shared/plain-text";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -15,7 +15,7 @@ import { ActionButton } from "@/components/shared/action-button";
 import { Stat, StatGrid } from "@/components/shared/stat";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DownloadButton } from "@/features/materials/download-button";
+import { DownloadList } from "@/features/materials/download-list";
 import { AssignmentForm, type CohortOption } from "./assignment-form";
 import { ReferenceFileUpload } from "./reference-file-upload";
 
@@ -83,11 +83,14 @@ export async function NewAssignmentPage({ actor, basePath, moduleId }: { actor: 
 export async function AssignmentDetailPage({ actor, basePath, assignmentId, reviewPath }: { actor: Actor; basePath: string; assignmentId: string; reviewPath: string }) {
   const a = await loadOr404(() => getAssignment(actor, assignmentId));
   if (!("internCount" in a)) notFound();
-  const canManage = actor.permissions.has("assignments:manage") && (await loadAssignmentForManage(actor, assignmentId).then(() => true, () => false));
-  const full = await prisma.assignment.findUniqueOrThrow({ where: { id: assignmentId }, select: { referenceFiles: true, moduleId: true, module: { select: { programId: true } } } });
+  const [canManage, full, evaluations] = await Promise.all([
+    actor.permissions.has("assignments:manage") ? loadAssignmentForManage(actor, assignmentId).then(() => true, () => false) : false,
+    prisma.assignment.findUniqueOrThrow({ where: { id: assignmentId }, select: { referenceFiles: true, moduleId: true, module: { select: { programId: true } } } }),
+    prisma.submissionEvaluation.count({ where: { submission: { assignmentId } } }),
+  ]);
   const files = full.referenceFiles as unknown as ReferenceFile[];
   const cohorts = canManage ? await cohortOptions(actor, full.module.programId) : [];
-  const marksLocked = (await prisma.submissionEvaluation.count({ where: { submission: { assignmentId } } })) > 0;
+  const marksLocked = evaluations > 0;
   const counts = a.statusCounts as Record<string, number>;
   const submitted = Object.values(counts).reduce((s, n) => s + n, 0);
   return (
@@ -129,16 +132,10 @@ export async function AssignmentDetailPage({ actor, basePath, assignmentId, revi
         {files.length === 0 ? (
           <p className="mb-3 text-sm text-muted-foreground">No reference files.</p>
         ) : (
-          <ul className="mb-3 divide-y divide-border rounded-md border border-border">
-            {files.map((f) => (
-              <li key={f.key} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                <span>
-                  {f.fileName} <span className="text-xs text-muted-foreground">{formatBytes(f.sizeBytes)}</span>
-                </span>
-                <DownloadButton path={`/api/v1/assignments/${a.id}/reference-files?key=${encodeURIComponent(f.key)}`} />
-              </li>
-            ))}
-          </ul>
+          <DownloadList
+            className="mb-3"
+            files={files.map((f) => ({ id: f.key, fileName: f.fileName, sizeBytes: f.sizeBytes, downloadPath: `/api/v1/assignments/${a.id}/reference-files?key=${encodeURIComponent(f.key)}` }))}
+          />
         )}
         {canManage && <ReferenceFileUpload assignmentId={a.id} />}
       </Section>

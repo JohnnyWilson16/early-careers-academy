@@ -88,7 +88,7 @@ export function AddModuleForm({ programId }: { programId: string }) {
       <Field label="New module title" htmlFor="module-title" error={form.formState.errors.title?.message}>
         <Input id="module-title" placeholder="Example: Module 3 – Testing" {...form.register("title")} />
       </Field>
-      <Field label="Available from (optional)" htmlFor="module-from" error={form.formState.errors.availableFrom?.message}>
+      <Field label="Available from (optional)" htmlFor="module-from" error={form.formState.errors.availableFrom?.message} hint="In your local time. The portal shows times in UTC.">
         <Input id="module-from" type="datetime-local" {...form.register("availableFrom")} />
       </Field>
       <Button type="submit" disabled={form.formState.isSubmitting}>

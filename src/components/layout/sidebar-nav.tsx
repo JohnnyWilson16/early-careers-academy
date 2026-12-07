@@ -28,8 +28,8 @@ export function SidebarNav({ groups, onNavigate }: { groups: NavGroup[]; onNavig
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-9 items-center rounded-md px-2.5 text-sm text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
-                      active && "bg-muted font-medium text-foreground",
+                      "flex min-h-9 items-center rounded-md px-2.5 text-sm text-foreground/80 transition-colors hover:bg-card/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
+                      active && "bg-card font-medium text-foreground ring-1 ring-border",
                     )}
                   >
                     {item.label}

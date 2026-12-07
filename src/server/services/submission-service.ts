@@ -138,7 +138,8 @@ async function loadSubmissionWithAccess(actor: Actor, submissionId: string) {
 
 export async function getSubmission(actor: Actor, submissionId: string) {
   const { submission, canEvaluate: evaluator } = await loadSubmissionWithAccess(actor, submissionId);
-  const full = await prisma.assignmentSubmission.findUniqueOrThrow({
+  const [full, history] = await Promise.all([
+    prisma.assignmentSubmission.findUniqueOrThrow({
     where: { id: submissionId },
     include: {
       intern: { select: { id: true, name: true, email: true } },
@@ -156,8 +157,8 @@ export async function getSubmission(actor: Actor, submissionId: string) {
       files: { where: { uploadStatus: "READY" }, select: { id: true, fileName: true, mimeType: true, sizeBytes: true } },
       evaluation: { include: { evaluator: { select: { id: true, name: true } } } },
     },
-  });
-  const history = await prisma.assignmentSubmission.findMany({
+  }),
+    prisma.assignmentSubmission.findMany({
     where: { assignmentId: submission.assignmentId, internId: submission.internId },
     orderBy: { version: "desc" },
     select: {
@@ -169,7 +170,8 @@ export async function getSubmission(actor: Actor, submissionId: string) {
       isLatest: true,
       evaluation: { select: { score: true, decision: true, feedback: true, evaluatedAt: true, evaluator: { select: { name: true } } } },
     },
-  });
+  }),
+  ]);
   return { ...full, history, permissions: { canEvaluate: evaluator && full.isLatest && !full.evaluation } };
 }
 

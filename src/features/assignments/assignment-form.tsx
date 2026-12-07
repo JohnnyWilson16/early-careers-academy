@@ -51,6 +51,7 @@ export interface AssignmentInitial {
 export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksLocked }: { basePath: string; moduleId?: string; cohorts: CohortOption[]; assignment?: AssignmentInitial; marksLocked?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
   const form = useForm<Values>({
     defaultValues: assignment
       ? { ...assignment, description: assignment.description ?? "", dueAt: toLocalInput(assignment.dueAt), evaluatorId: assignment.evaluatorId ?? "" }
@@ -81,9 +82,10 @@ export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksL
         toast.success("Assignment saved");
         router.refresh();
       } else {
-        const created = await api<{ id: string }>("/api/v1/assignments", { method: "POST", body: { ...body, moduleId, cohortId: v.cohortId } });
+        const row = await api<{ id: string }>("/api/v1/assignments", { method: "POST", body: { ...body, moduleId, cohortId: v.cohortId } });
         toast.success("Assignment created as a draft");
-        router.push(`${basePath}/assignments/${created.id}`);
+        setCreated(true); // stays disabled while the next page loads, so a second click cannot create a copy
+        router.push(`${basePath}/assignments/${row.id}`);
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -131,7 +133,7 @@ export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksL
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Deadline" htmlFor="dueAt">
+          <Field label="Deadline" htmlFor="dueAt" hint="In your local time. The portal shows times in UTC.">
             <Input id="dueAt" type="datetime-local" {...r("dueAt")} />
           </Field>
           <Field label="Maximum marks" htmlFor="maxMarks" hint={marksLocked ? "Locked: evaluations exist." : undefined}>
@@ -158,8 +160,8 @@ export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksL
             </Alert>
           )}
           <div className="flex justify-end md:col-span-2">
-            <Button type="submit" disabled={form.formState.isSubmitting}>
-              {assignment ? "Save assignment" : "Create assignment"}
+            <Button type="submit" disabled={form.formState.isSubmitting || created}>
+              {form.formState.isSubmitting || created ? "Saving…" : assignment ? "Save assignment" : "Create assignment"}
             </Button>
           </div>
         </CardContent>
