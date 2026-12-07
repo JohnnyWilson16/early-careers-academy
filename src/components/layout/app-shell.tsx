@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 import { prisma } from "@/lib/database/prisma";
 import type { Actor } from "@/server/authorization/actor";
 import { ROLE_LABELS, type RoleKey } from "@/server/authorization/permissions";
+import { unreadNotificationCount } from "@/server/services/notification-service";
 import { NAV } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
 import { MobileNav } from "./mobile-nav";
@@ -13,14 +14,11 @@ import { ThemeToggle } from "./theme-toggle";
 import { cookies } from "next/headers";
 import { THEME_COOKIE } from "@/lib/theme";
 
-async function NotificationBell({ userId }: { userId: string }) {
-  const unread = await prisma.notification.count({
-    where: { userId, readAt: null },
-  });
+function NotificationBell({ unread }: { unread: number }) {
   return (
     <Link
       href="/notifications"
-      className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative rounded-md p-2 text-muted-foreground pointer-coarse:p-3 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
     >
       <Bell className="size-5" />
@@ -46,10 +44,11 @@ export async function AppShell({
   const groups = NAV[role];
   const theme =
     (await cookies()).get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
-  const org = await prisma.organization.findUnique({
-    where: { id: actor.organizationId },
-    select: { name: true },
-  });
+  // One round trip for both: the shell needs them before it can render.
+  const [org, unread] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: actor.organizationId }, select: { name: true } }),
+    unreadNotificationCount(actor.userId),
+  ]);
   const title = `${org?.name ?? "Training"}, ${ROLE_LABELS[role]}`;
   return (
     <div className="flex min-h-screen">
@@ -85,7 +84,7 @@ export async function AppShell({
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle initial={theme} />
-            <NotificationBell userId={actor.userId} />
+            <NotificationBell unread={unread} />
             <UserMenu
               name={actor.name}
               email={actor.email}

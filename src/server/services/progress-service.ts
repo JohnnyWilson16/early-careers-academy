@@ -61,52 +61,64 @@ export async function computeProgressForInterns(
   const result = new Map<string, InternProgress>();
   if (internIds.length === 0) return result;
 
-  const memberships = await prisma.cohortMember.findMany({
-    where: { userId: { in: internIds }, role: "INTERN", cohort: { organizationId } },
-    select: { userId: true, cohortId: true },
-  });
-  const cohortIds = [...new Set(memberships.map((m) => m.cohortId))];
-  const links = await prisma.programCohort.findMany({
-    where: { cohortId: { in: cohortIds }, program: { status: "PUBLISHED", organizationId } },
-    select: { cohortId: true, programId: true },
-  });
+  // The reads run in three round trips. Each query is flat: a nested select costs one more
+  // sequential round trip per level, and nine pages call this function.
+  // Round trip 1: who is in which cohort, and which published programs those cohorts follow.
+  const internMember = { userId: { in: internIds }, role: "INTERN" as const };
+  const [memberships, links] = await Promise.all([
+    prisma.cohortMember.findMany({ where: { ...internMember, cohort: { organizationId } }, select: { userId: true, cohortId: true } }),
+    prisma.programCohort.findMany({
+      where: { cohort: { organizationId, members: { some: internMember } }, program: { status: "PUBLISHED", organizationId } },
+      select: { cohortId: true, programId: true },
+    }),
+  ]);
   const programIds = [...new Set(links.map((l) => l.programId))];
-  const programs = await prisma.program.findMany({
-    where: { id: { in: programIds } },
-    select: {
-      id: true,
-      title: true,
-      modules: {
-        where: { isPublished: true, OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] },
-        orderBy: { position: "asc" },
-        select: {
-          id: true,
-          title: true,
-          position: true,
-          materials: { where: { isPublished: true, OR: [{ uploadStatus: null }, { uploadStatus: "READY" }] }, select: { id: true } },
-          quizzes: { where: { status: "PUBLISHED" }, select: { id: true, resultVisibility: true, availableUntil: true } },
-          assignments: { where: { status: "PUBLISHED" }, select: { id: true, cohortId: true, maxMarks: true } },
-        },
-      },
-    },
-  });
+
+  // Round trip 2: the program tree. The module filter applies to the modules and to every item query.
+  const visibleModule = { programId: { in: programIds }, isPublished: true, OR: [{ availableFrom: null }, { availableFrom: { lte: now } }] };
+  const [programRowsRaw, moduleRows, materialRows, quizRows, assignmentRows] = await Promise.all([
+    prisma.program.findMany({ where: { id: { in: programIds } }, select: { id: true, title: true } }),
+    prisma.module.findMany({ where: visibleModule, orderBy: { position: "asc" }, select: { id: true, title: true, position: true, programId: true } }),
+    prisma.learningMaterial.findMany({
+      where: { module: visibleModule, isPublished: true, OR: [{ uploadStatus: null }, { uploadStatus: "READY" }] },
+      select: { id: true, moduleId: true },
+    }),
+    prisma.quiz.findMany({ where: { module: visibleModule, status: "PUBLISHED" }, select: { id: true, moduleId: true, resultVisibility: true, availableUntil: true } }),
+    prisma.assignment.findMany({ where: { module: visibleModule, status: "PUBLISHED" }, select: { id: true, moduleId: true, cohortId: true, maxMarks: true } }),
+  ]);
+  const byModule = <T extends { moduleId: string }>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const r of rows) (map.get(r.moduleId) ?? map.set(r.moduleId, []).get(r.moduleId)!).push(r);
+    return map;
+  };
+  const materialsOf = byModule(materialRows);
+  const quizzesOf = byModule(quizRows);
+  const assignmentsOf = byModule(assignmentRows);
+  const programs = programRowsRaw.map((p) => ({
+    ...p,
+    modules: moduleRows
+      .filter((m) => m.programId === p.id)
+      .map((m) => ({ ...m, materials: materialsOf.get(m.id) ?? [], quizzes: quizzesOf.get(m.id) ?? [], assignments: assignmentsOf.get(m.id) ?? [] })),
+  }));
 
   const materialIds = programs.flatMap((p) => p.modules.flatMap((m) => m.materials.map((x) => x.id)));
   const quizIds = programs.flatMap((p) => p.modules.flatMap((m) => m.quizzes.map((x) => x.id)));
   const assignmentIds = programs.flatMap((p) => p.modules.flatMap((m) => m.assignments.map((x) => x.id)));
 
-  const [materialDone, attempts, submissions] = await Promise.all([
+  // Round trip 3: what each intern did.
+  const latestWhere = { internId: { in: internIds }, assignmentId: { in: assignmentIds }, isLatest: true };
+  const [materialDone, attempts, submissionRows, evaluations] = await Promise.all([
     prisma.materialProgress.findMany({ where: { userId: { in: internIds }, materialId: { in: materialIds } }, select: { userId: true, materialId: true } }),
     prisma.quizAttempt.groupBy({
       by: ["userId", "quizId"],
       where: { userId: { in: internIds }, quizId: { in: quizIds }, status: { not: "IN_PROGRESS" } },
       _max: { percentage: true },
     }),
-    prisma.assignmentSubmission.findMany({
-      where: { internId: { in: internIds }, assignmentId: { in: assignmentIds }, isLatest: true },
-      select: { internId: true, assignmentId: true, status: true, evaluation: { select: { score: true } } },
-    }),
+    prisma.assignmentSubmission.findMany({ where: latestWhere, select: { id: true, internId: true, assignmentId: true, status: true } }),
+    prisma.submissionEvaluation.findMany({ where: { submission: latestWhere }, select: { submissionId: true, score: true } }),
   ]);
+  const evaluationOf = new Map(evaluations.map((e) => [e.submissionId, { score: e.score }]));
+  const submissions = submissionRows.map((s) => ({ ...s, evaluation: evaluationOf.get(s.id) ?? null }));
 
   const materialSet = new Set(materialDone.map((m) => `${m.userId}:${m.materialId}`));
   const bestAttempt = new Map(attempts.map((a) => [`${a.userId}:${a.quizId}`, a._max.percentage === null ? null : Number(a._max.percentage)]));
@@ -114,8 +126,18 @@ export async function computeProgressForInterns(
   const quizMeta = new Map(programs.flatMap((p) => p.modules.flatMap((m) => m.quizzes.map((q) => [q.id, q] as const))));
   const assignmentMax = new Map(programs.flatMap((p) => p.modules.flatMap((m) => m.assignments.map((a) => [a.id, a.maxMarks] as const))));
 
+  // Group once by intern. A scan of all rows for each intern grew with the square of the cohort size.
+  const group = <T>(rows: T[], key: (r: T) => string) => {
+    const map = new Map<string, T[]>();
+    for (const r of rows) (map.get(key(r)) ?? map.set(key(r), []).get(key(r))!).push(r);
+    return map;
+  };
+  const membershipsOf = group(memberships, (m) => m.userId);
+  const attemptsOf = group(attempts, (a) => a.userId);
+  const submissionsOf = group(submissions, (s) => s.internId);
+
   for (const internId of internIds) {
-    const myCohorts = new Set(memberships.filter((m) => m.userId === internId).map((m) => m.cohortId));
+    const myCohorts = new Set((membershipsOf.get(internId) ?? []).map((m) => m.cohortId));
     const myPrograms = new Set(links.filter((l) => myCohorts.has(l.cohortId)).map((l) => l.programId));
     const programRows: ProgramProgress[] = [];
     let total = 0;
@@ -141,21 +163,21 @@ export async function computeProgressForInterns(
       done += pDone;
     }
 
-    for (const [key, best] of bestAttempt) {
-      if (!key.startsWith(`${internId}:`) || best === null) continue;
-      const quizId = key.slice(internId.length + 1);
-      const meta = quizMeta.get(quizId);
+    const myAttempts = attemptsOf.get(internId) ?? [];
+    for (const a of myAttempts) {
+      const best = a._max.percentage === null ? null : Number(a._max.percentage);
+      if (best === null) continue;
+      const meta = quizMeta.get(a.quizId);
       if (!meta) continue;
       if (options.respectResultVisibility && !isResultReleased(meta.resultVisibility, meta.availableUntil, now)) continue;
       quizScores.push(best);
     }
-    for (const [key, sub] of latestSub) {
-      if (!key.startsWith(`${internId}:`)) continue;
+    for (const sub of submissionsOf.get(internId) ?? []) {
       const max = assignmentMax.get(sub.assignmentId);
       if (sub.evaluation?.score !== null && sub.evaluation?.score !== undefined && max) assignmentScores.push((sub.evaluation.score / max) * 100);
     }
     const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x, 0) / xs.length) * 10) / 10 : null);
-    const quizzesCompleted = [...bestAttempt.keys()].filter((k) => k.startsWith(`${internId}:`)).length;
+    const quizzesCompleted = myAttempts.length;
 
     result.set(internId, {
       internId,

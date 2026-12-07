@@ -1,16 +1,15 @@
 import { notFound } from "next/navigation";
 import { env } from "@/lib/config/env";
-import { prisma } from "@/lib/database/prisma";
 import { loadOr404, requirePageActor } from "@/lib/auth/page-guard";
 import { getAssignment, type ReferenceFile } from "@/server/services/assignment-service";
-import { formatBytes, formatDateTime } from "@/lib/utils/format";
+import { formatDateTime } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { PlainText } from "@/components/shared/plain-text";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DownloadButton } from "@/features/materials/download-button";
+import { DownloadList } from "@/features/materials/download-list";
 import { SubmissionForm } from "@/features/submissions/submission-form";
 
 export const metadata = { title: "Assignment" };
@@ -20,7 +19,7 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
   const { id } = await params;
   const a = await loadOr404(() => getAssignment(actor, id));
   if (!("submissions" in a)) notFound();
-  const refs = (await prisma.assignment.findUniqueOrThrow({ where: { id }, select: { referenceFiles: true } })).referenceFiles as unknown as ReferenceFile[];
+  const refs = a.referenceFiles as unknown as ReferenceFile[];
   const latest = a.submissions[0] ?? null;
   const formats = [a.allowText && "text", a.allowUrl && "link", a.allowFile && "files"].filter(Boolean).join(", ");
   return (
@@ -35,23 +34,16 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
         }
         back={{ href: "/intern/assignments", label: "Assignments" }}
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Section title="Instructions">
             <PlainText text={a.instructions} voice />
           </Section>
           {refs.length > 0 && (
             <Section title="Reference files">
-              <ul className="divide-y divide-border rounded-md border border-border">
-                {refs.map((f) => (
-                  <li key={f.key} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <span>
-                      {f.fileName} <span className="text-xs text-muted-foreground">{formatBytes(f.sizeBytes)}</span>
-                    </span>
-                    <DownloadButton path={`/api/v1/assignments/${a.id}/reference-files?key=${encodeURIComponent(f.key)}`} />
-                  </li>
-                ))}
-              </ul>
+              <DownloadList
+                files={refs.map((f) => ({ id: f.key, fileName: f.fileName, sizeBytes: f.sizeBytes, downloadPath: `/api/v1/assignments/${a.id}/reference-files?key=${encodeURIComponent(f.key)}` }))}
+              />
             </Section>
           )}
           {latest?.evaluation && (
@@ -96,7 +88,7 @@ export default async function Page({ params }: PageProps<"/intern/assignments/[i
         <div>
           <Card>
             <CardHeader>
-              <CardTitle>Submission history</CardTitle>
+              <CardTitle as="h2">Submission history</CardTitle>
             </CardHeader>
             <CardContent>
               {a.submissions.length === 0 ? (

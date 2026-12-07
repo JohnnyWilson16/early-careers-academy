@@ -27,13 +27,13 @@ export function ProfileForm({ defaults }: { defaults: { name: string; title: str
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-md space-y-4" noValidate>
       <Field label="Full name" htmlFor="name" error={form.formState.errors.name?.message}>
-        <Input id="name" {...form.register("name")} />
+        <Input id="name" autoComplete="name" {...form.register("name")} />
       </Field>
       <Field label="Job title" htmlFor="title" error={form.formState.errors.title?.message}>
-        <Input id="title" {...form.register("title")} />
+        <Input id="title" autoComplete="organization-title" {...form.register("title")} />
       </Field>
       <Field label="Phone" htmlFor="phone" error={form.formState.errors.phone?.message}>
-        <Input id="phone" type="tel" {...form.register("phone")} />
+        <Input id="phone" type="tel" autoComplete="tel" {...form.register("phone")} />
       </Field>
       <Button type="submit" disabled={form.formState.isSubmitting}>
         Save profile

@@ -37,6 +37,7 @@ export default async function InternDashboard() {
       {d.cohorts.map((c) => (
         <div key={c.id} className="mb-8">
           <WeekRuler
+            as="h2"
             name={c.name}
             start={c.startDate}
             end={c.endDate}

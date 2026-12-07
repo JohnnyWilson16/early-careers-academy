@@ -63,8 +63,7 @@ export async function NewQuizPage({ actor, basePath, moduleId }: { actor: Actor;
 }
 
 export async function QuizDetailPage({ actor, basePath, quizId }: { actor: Actor; basePath: string; quizId: string }) {
-  const quiz = await loadOr404(() => getQuizForManage(actor, quizId));
-  const results = await listQuizResults(actor, quizId, { limit: 50 });
+  const [quiz, results] = await Promise.all([loadOr404(() => getQuizForManage(actor, quizId)), loadOr404(() => listQuizResults(actor, quizId, { limit: 50 }))]);
   const locked = quiz._count.attempts > 0;
   return (
     <>

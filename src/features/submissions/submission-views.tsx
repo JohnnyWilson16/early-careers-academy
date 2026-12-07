@@ -7,7 +7,7 @@ import { prisma } from "@/lib/database/prisma";
 import { loadOr404 } from "@/lib/auth/page-guard";
 import { submissionListQuerySchema } from "@/lib/validation/schemas";
 import { pageParams } from "@/lib/utils/search-params";
-import { formatBytes, formatDateTime, formatDays } from "@/lib/utils/format";
+import { formatDateTime, formatDays } from "@/lib/utils/format";
 import { PageHeader, Section } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DownloadButton } from "@/features/materials/download-button";
+import { DownloadList } from "@/features/materials/download-list";
 import { EvaluationPanel } from "@/features/evaluations/evaluation-panel";
 
 /** Filterable submission list for staff. `scope=review` shows only work the actor may evaluate. */
@@ -141,30 +141,21 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
         }
         back={{ href: backHref, label: backLabel }}
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Submitted work</CardTitle>
+              <CardTitle as="h2">Submitted work</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {s.textResponse && <PlainText text={s.textResponse} voice className="text-base" />}
               {s.url && (
-                <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-sm link">
+                <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 break-all text-sm link">
                   <ExternalLink className="size-4" /> {s.url}
                 </a>
               )}
               {s.files.length > 0 && (
-                <ul className="divide-y divide-border rounded-md border border-border">
-                  {s.files.map((f) => (
-                    <li key={f.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                      <span>
-                        {f.fileName} <span className="text-xs text-muted-foreground">{formatBytes(f.sizeBytes)}</span>
-                      </span>
-                      <DownloadButton path={`/api/v1/submissions/${s.id}/files/${f.id}/download-url`} />
-                    </li>
-                  ))}
-                </ul>
+                <DownloadList files={s.files.map((f) => ({ id: f.id, fileName: f.fileName, sizeBytes: f.sizeBytes, downloadPath: `/api/v1/submissions/${s.id}/files/${f.id}/download-url` }))} />
               )}
             </CardContent>
           </Card>
@@ -201,7 +192,7 @@ export async function SubmissionReviewPage({ actor, backHref, backLabel = "Submi
           {s.evaluation ? (
             <Card>
               <CardHeader>
-                <CardTitle>Evaluation</CardTitle>
+                <CardTitle as="h2">Evaluation</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p>

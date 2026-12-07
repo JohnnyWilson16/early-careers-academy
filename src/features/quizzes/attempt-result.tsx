@@ -49,7 +49,8 @@ export function AttemptResult({ result }: { result: Awaited<ReturnType<typeof ge
                     const picked = q.selectedOptionIds.includes(o.id);
                     return (
                       <li key={o.id} className={cn("rounded px-2 py-1", o.isCorrect && "bg-emerald-50 dark:bg-emerald-950", picked && !o.isCorrect && "bg-red-50 dark:bg-red-950")}>
-                        {picked ? "● " : "○ "}
+                        <span aria-hidden>{picked ? "● " : "○ "}</span>
+                        {picked && <span className="sr-only">Your answer: </span>}
                         {o.label}
                         {o.isCorrect && <span className="ml-2 text-xs text-emerald-700 dark:text-emerald-400">correct</span>}
                       </li>

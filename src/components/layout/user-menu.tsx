@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, User } from "lucide-react";
-import { authClient } from "@/lib/auth/auth-client";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +20,8 @@ export function UserMenu({ name, email, roleLabel }: { name: string; email: stri
     .join("")
     .toUpperCase();
   async function signOut() {
+    // Loaded on first use: every dashboard page would otherwise ship the auth client for this one action.
+    const { authClient } = await import("@/lib/auth/auth-client");
     await authClient.signOut();
     router.replace("/login");
     router.refresh();
@@ -29,7 +30,7 @@ export function UserMenu({ name, email, roleLabel }: { name: string; email: stri
     <DropdownMenu>
       <DropdownMenuTrigger
         className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="Account menu"
+        aria-label={`Account menu, ${name}, ${roleLabel}`}
       >
         <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials}</span>
         <span className="hidden text-sm sm:block">

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { prisma, type Db } from "@/lib/database/prisma";
 import { ForbiddenError, InvalidStateError, NotFoundError } from "@/server/errors/app-error";
 import type { CohortMemberRole } from "@/generated/prisma/client";
@@ -10,7 +11,19 @@ import { hasRole, isAdmin, requirePermission } from "./guards";
  * may see or change. Records outside the actor's scope raise NotFoundError (no existence leaks).
  */
 
+/**
+ * One page render asks for the same user's cohorts several times. `cache()` shares the answer inside one
+ * render and does nothing outside one (API calls, jobs), so writes always read fresh data.
+ * The roles travel as one string because `cache()` compares arguments by identity.
+ */
+const cohortIdsInRender = cache((userId: string, rolesKey: string) => queryCohortIds(userId, rolesKey.split(",") as CohortMemberRole[], prisma));
+
 export async function cohortIdsForUser(userId: string, roles: CohortMemberRole[], db: Db = prisma): Promise<string[]> {
+  if (db !== prisma) return queryCohortIds(userId, roles, db); // inside a transaction: always read through it
+  return [...(await cohortIdsInRender(userId, [...roles].sort().join(",")))];
+}
+
+async function queryCohortIds(userId: string, roles: CohortMemberRole[], db: Db): Promise<string[]> {
   const rows = await db.cohortMember.findMany({
     where: { userId, role: { in: roles } },
     select: { cohortId: true },

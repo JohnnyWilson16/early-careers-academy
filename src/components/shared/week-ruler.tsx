@@ -11,7 +11,7 @@ export interface RulerMark {
 }
 
 /** A cohort drawn as its real weeks. The current week is inked; deadlines hang on the week they fall in. */
-export function WeekRuler({ name, start, end, marks = [], now = new Date() }: { name: string; start: Date; end: Date; marks?: RulerMark[]; now?: Date }) {
+export function WeekRuler({ name, start, end, marks = [], now = new Date(), as: Heading = "h3" }: { name: string; start: Date; end: Date; marks?: RulerMark[]; now?: Date; as?: "h2" | "h3" }) {
   const weeks = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / WEEK));
   const weekOf = (d: Date) => Math.floor((d.getTime() - start.getTime()) / WEEK);
   const current = now < start || now > end ? -1 : Math.min(weeks - 1, weekOf(now));
@@ -19,7 +19,7 @@ export function WeekRuler({ name, start, end, marks = [], now = new Date() }: { 
   return (
     <section aria-label={`${name} timeline`}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 className="font-medium">{name}</h3>
+        <Heading className="font-medium">{name}</Heading>
         <p className="text-sm text-muted-foreground">
           {formatWeekOf(start, end, now)}, {formatDate(start)} to {formatDate(end)}
         </p>

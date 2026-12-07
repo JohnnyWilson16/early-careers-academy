@@ -13,7 +13,7 @@
   --muted: #edf0f4; /* desk */
   --muted-foreground: #4a556e;
   --border: #d3d9e2; /* rule */
-  --input: #aab4c3;
+  --input: #8491a4; /* 3.1:1 on paper: control borders must be visible (WCAG 1.4.11) */
   --ring: #0f172a;
   --primary: #0f172a;
   --primary-foreground: #fbfcfd;
@@ -36,7 +36,7 @@
   --muted: #1c2540;
   --muted-foreground: #a3adc4;
   --border: #2a3554;
-  --input: #4a5880;
+  --input: #5d6c96;
   --ring: #e8ecf4;
   --primary: #e8ecf4;
   --primary-foreground: #0f1526;
@@ -74,6 +74,21 @@
 
 * {
   border-color: var(--border);
+}
+
+html {
+  /* Keeps a focused element clear of the sticky header. */
+  scroll-padding-top: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 ::selection {

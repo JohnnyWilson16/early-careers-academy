@@ -13,8 +13,8 @@ export const metadata = { title: "Program" };
 export default async function ProgramPage({ params }: PageProps<"/intern/learning/[programId]">) {
   const actor = await requirePageActor("INTERN");
   const { programId } = await params;
-  const { program, modules, upcoming } = await loadOr404(() => getInternProgram(actor, programId));
-  const progress = (await getMyProgress(actor)).programs.find((p) => p.id === programId);
+  const [{ program, modules, upcoming }, myProgress] = await Promise.all([loadOr404(() => getInternProgram(actor, programId)), getMyProgress(actor)]);
+  const progress = myProgress.programs.find((p) => p.id === programId);
   return (
     <>
       <PageHeader title={program.title} back={{ href: "/intern/learning", label: "My learning" }} description={progress ? `${formatPercent(progress.completion)} complete` : undefined} />

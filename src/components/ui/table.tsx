@@ -1,9 +1,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 
-export function Table({ className, ...props }: React.ComponentProps<"table">) {
+/** `label` names the scroll region. Set it when a page has more than one table. */
+export function Table({ className, label = "Scrollable table", ...props }: React.ComponentProps<"table"> & { label?: string }) {
   return (
-    <div className="relative w-full overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label="Scrollable table">
+    <div className="relative w-full overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0} role="region" aria-label={label}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -18,7 +19,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return <tr className={cn("border-b border-border transition-colors hover:bg-muted/40", className)} {...props} />;
 }
 export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
-  return <th className={cn("h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground", className)} {...props} />;
+  return <th scope="col" className={cn("h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground", className)} {...props} />;
 }
 export function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   return <td className={cn("px-3 py-2.5 align-middle", className)} {...props} />;

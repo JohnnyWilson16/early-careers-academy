@@ -20,7 +20,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Rea
 export function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof DM.Item>) {
   return (
     <DM.Item
-      className={cn("flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-muted", className)}
+      className={cn("flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[highlighted]:bg-muted", className)}
       {...props}
     />
   );

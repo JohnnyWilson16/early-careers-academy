@@ -2,7 +2,8 @@ import { z } from "zod";
 
 /** Request schemas shared by client forms and server handlers. */
 
-const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
+const trimmed = (min: number, max: number) =>
+  z.string().trim().min(min, `Enter at least ${min} characters.`).max(max, `Use ${max} characters or fewer.`);
 const optionalText = (max: number) =>
   z
     .string()
@@ -11,7 +12,7 @@ const optionalText = (max: number) =>
     .optional()
     .nullable()
     .transform((v) => (v === undefined ? undefined : v ? v : null));
-const isoDate = z.coerce.date();
+const isoDate = z.coerce.date({ error: "Enter a valid date." });
 /** Optional date from a form field: an empty input clears the value (null). */
 const optionalDate = z
   .union([z.literal(""), z.null(), isoDate])

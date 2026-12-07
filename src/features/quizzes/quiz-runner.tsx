@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api-client";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils/cn";
@@ -38,6 +39,34 @@ function timeNotice(ms: number) {
   return "";
 }
 
+/** The clock owns its own state, so a tick re-renders this small component and not the question screen. */
+function Countdown({ deadline, offset, onExpire }: { deadline: number; offset: number; onExpire: () => void }) {
+  const [remaining, setRemaining] = useState(() => deadline - (Date.now() + offset));
+  useEffect(() => {
+    const t = setInterval(() => {
+      const left = deadline - (Date.now() + offset);
+      setRemaining(left);
+      if (left <= 0) {
+        clearInterval(t);
+        onExpire();
+      }
+    }, 500);
+    return () => clearInterval(t);
+  }, [deadline, offset, onExpire]);
+  const lowTime = remaining < 60_000;
+  return (
+    <div className="shrink-0 text-right">
+      <div role="timer" aria-label="Time remaining" className={cn("text-2xl font-semibold tabular-nums", lowTime && "text-clock")}>
+        {formatRemaining(remaining)}
+      </div>
+      <p className={cn("text-xs", lowTime ? "font-medium text-clock" : "text-muted-foreground")}>{lowTime ? "Less than 1 minute" : "Time left"}</p>
+      <p className="sr-only" aria-live="assertive">
+        {timeNotice(remaining)}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Quiz-taking screen. The server is the authority for time and scoring: the timer uses the server
  * clock offset, answers are saved to the server on each change, and a refresh restores state.
@@ -52,8 +81,19 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
   const [confirming, setConfirming] = useState(false);
   const [offset] = useState(() => new Date(attempt.serverNow).getTime() - Date.now());
   const deadline = new Date(attempt.expiresAt).getTime();
-  const [remaining, setRemaining] = useState(() => deadline - (Date.now() + offset));
+  const [timeUp, setTimeUp] = useState(false);
   const submittedRef = useRef(false);
+  const questionRef = useRef<HTMLFieldSetElement>(null);
+  const moved = useRef(false);
+
+  // Move focus to the question when it changes, so keyboard and screen-reader users land on the new one.
+  useEffect(() => {
+    if (moved.current) questionRef.current?.focus();
+  }, [index]);
+  function go(next: number) {
+    moved.current = true;
+    setIndex(next);
+  }
 
   const submit = useCallback(
     async (auto = false) => {
@@ -74,37 +114,43 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
     [attempt.id, router],
   );
 
-  useEffect(() => {
-    const t = setInterval(() => {
-      const left = deadline - (Date.now() + offset);
-      setRemaining(left);
-      if (left <= 0) {
-        clearInterval(t);
-        void submit(true);
-      }
-    }, 500);
-    return () => clearInterval(t);
-  }, [deadline, offset, submit]);
+  const onExpire = useCallback(() => {
+    setTimeUp(true);
+    void submit(true);
+  }, [submit]);
 
   async function save(questionId: string, selected: string[]) {
+    const previous = answers[questionId] ?? [];
     setAnswers((a) => ({ ...a, [questionId]: selected }));
     setSaving("saving");
     try {
       await api(`/api/v1/quiz-attempts/${attempt.id}/answers`, { method: "PATCH", body: { answers: [{ questionId, selectedOptionIds: selected }] } });
       setSaving("saved");
     } catch (err) {
+      // Show what the server holds. An answer that looks selected but was not saved would score 0.
+      setAnswers((a) => ({ ...a, [questionId]: previous }));
       setSaving("error");
       toast.error(errorMessage(err));
       router.refresh();
     }
   }
 
-  const q = attempt.questions[index]!;
+  const q = attempt.questions[index];
+  if (!q) {
+    return (
+      <main id="main" className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <h1 className="text-lg font-semibold">{attempt.quiz.title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">This quiz has no questions. Tell your trainer.</p>
+        <Link href={`/intern/quizzes/${attempt.quiz.id}`} className="link mt-4 inline-block text-sm">
+          Back to the quiz
+        </Link>
+      </main>
+    );
+  }
   const selected = answers[q.id] ?? [];
   const isAnswered = (x: Question) => (answers[x.id] ?? []).length > 0;
   const unanswered = attempt.questions.map((x, i) => (isAnswered(x) ? 0 : i + 1)).filter(Boolean);
   const last = index === total - 1;
-  const lowTime = remaining < 60_000;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -119,19 +165,19 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
               </span>
             </p>
           </div>
-          <div className="shrink-0 text-right">
-            <div role="timer" aria-label="Time remaining" className={cn("text-2xl font-semibold tabular-nums", lowTime && "text-clock")}>
-              {formatRemaining(remaining)}
-            </div>
-            <p className={cn("text-xs", lowTime ? "font-medium text-clock" : "text-muted-foreground")}>{lowTime ? "Less than 1 minute" : "Time left"}</p>
-          </div>
+          <Countdown deadline={deadline} offset={offset} onExpire={onExpire} />
         </div>
-        <p className="sr-only" aria-live="assertive">
-          {timeNotice(remaining)}
-        </p>
       </header>
 
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        {timeUp && !submitting && (
+          <Alert variant="warning" className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <span>Time is up, and your answers were not submitted. Check your connection, then submit.</span>
+            <Button size="sm" onClick={() => void submit(true)}>
+              Submit now
+            </Button>
+          </Alert>
+        )}
         <nav aria-label="Questions" className="mb-6 flex flex-wrap gap-2">
           {attempt.questions.map((x, i) => {
             const done = isAnswered(x);
@@ -139,7 +185,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
               <button
                 key={x.id}
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => go(i)}
                 aria-current={i === index ? "step" : undefined}
                 aria-label={`Question ${i + 1}, ${done ? "answered" : "not answered"}`}
                 className={cn(
@@ -153,11 +199,13 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
           })}
         </nav>
 
-        <fieldset>
+        <fieldset ref={questionRef} tabIndex={-1} aria-describedby="question-prompt" className="focus-visible:outline-none">
           <legend className="text-sm text-muted-foreground">
             Question {index + 1} of {total}. {q.marks} {q.marks === 1 ? "mark" : "marks"}. {q.type === "SINGLE_CHOICE" ? "Choose one." : "Choose all that apply."}
           </legend>
-          <p className="mb-5 mt-2 max-w-prose whitespace-pre-wrap text-lg font-medium">{q.prompt}</p>
+          <p id="question-prompt" className="mb-5 mt-2 max-w-prose whitespace-pre-wrap text-lg font-medium">
+            {q.prompt}
+          </p>
           <div className="space-y-2">
             {q.options.map((o) => {
               const checked = selected.includes(o.id);
@@ -174,7 +222,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
                     name={`q-${q.id}`}
                     className="size-4 shrink-0 focus-visible:outline-none"
                     checked={checked}
-                    disabled={submitting}
+                    disabled={submitting || timeUp}
                     onChange={(e) => {
                       const next = q.type === "SINGLE_CHOICE" ? [o.id] : e.target.checked ? [...selected, o.id] : selected.filter((id) => id !== o.id);
                       void save(q.id, next);
@@ -188,7 +236,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
         </fieldset>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-          <Button variant="outline" size="lg" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
+          <Button variant="outline" size="lg" disabled={index === 0} onClick={() => go(index - 1)}>
             Previous
           </Button>
           <div className="flex flex-wrap gap-3">
@@ -196,7 +244,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
               {submitting ? "Submitting…" : "Submit quiz"}
             </Button>
             {!last && (
-              <Button size="lg" onClick={() => setIndex((i) => i + 1)}>
+              <Button size="lg" onClick={() => go(index + 1)}>
                 Next
               </Button>
             )}
@@ -205,7 +253,7 @@ export function QuizRunner({ attempt }: { attempt: RunnerAttempt }) {
       </main>
 
       <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-sm text-muted-foreground sm:px-6">
-        <Link href={`/intern/quizzes/${attempt.quiz.id}`} className="underline underline-offset-4 hover:text-foreground">
+        <Link href={`/intern/quizzes/${attempt.quiz.id}`} className="link">
           Leave the quiz
         </Link>
         . Your answers stay saved and the timer keeps running.
