@@ -216,10 +216,10 @@ export function QuizBuilder({ basePath, moduleId, quiz, locked }: { basePath: st
               <option value="HIDDEN">Hidden from interns</option>
             </NativeSelect>
           </Field>
-          <Field label="Opens (optional)" htmlFor="availableFrom" hint="In your local time. The portal shows times in UTC.">
+          <Field label="Opens (optional)" htmlFor="availableFrom" hint="In your local time. The portal shows times in India time (IST).">
             <Input id="availableFrom" type="datetime-local" {...r("availableFrom")} />
           </Field>
-          <Field label="Closes (optional)" htmlFor="availableUntil" hint="In your local time. The portal shows times in UTC.">
+          <Field label="Closes (optional)" htmlFor="availableUntil" hint="In your local time. The portal shows times in India time (IST).">
             <Input id="availableUntil" type="datetime-local" {...r("availableUntil")} />
           </Field>
           <div className="flex flex-col gap-2 md:col-span-2">

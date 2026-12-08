@@ -133,7 +133,7 @@ export function AssignmentForm({ basePath, moduleId, cohorts, assignment, marksL
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Deadline" htmlFor="dueAt" hint="In your local time. The portal shows times in UTC.">
+          <Field label="Deadline" htmlFor="dueAt" hint="In your local time. The portal shows times in India time (IST).">
             <Input id="dueAt" type="datetime-local" {...r("dueAt")} />
           </Field>
           <Field label="Maximum marks" htmlFor="maxMarks" hint={marksLocked ? "Locked: evaluations exist." : undefined}>

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/database/prisma";
 import { logger } from "@/lib/logger";
+import { formatDateTime } from "@/lib/utils/format";
 import { finalizeExpiredAttempts } from "@/server/services/quiz-attempt-service";
 import { emailUsers, internIdsInCohorts, notifyUsers } from "@/server/services/notification-service";
 
@@ -25,7 +26,7 @@ export async function sendDeadlineReminders(now = new Date()) {
     const input = {
       type: "DEADLINE_UPCOMING" as const,
       title: `Due soon: ${a.title}`,
-      body: `This assignment is due ${a.dueAt.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+      body: `This assignment is due ${formatDateTime(a.dueAt)}.`,
       link: `/intern/assignments/${a.id}`,
     };
     await notifyUsers(prisma, targets, input);

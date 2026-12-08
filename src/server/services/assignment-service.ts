@@ -1,4 +1,5 @@
 import "server-only";
+import { formatDateTime } from "@/lib/utils/format";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/database/prisma";
 import type { Prisma, PublishStatus } from "@/generated/prisma/client";
@@ -124,7 +125,7 @@ export async function updateAssignment(actor: Actor, assignmentId: string, input
       await notifyUsers(tx, await internIdsInCohorts(tx, [a.cohortId]), {
         type: "ASSIGNMENT_PUBLISHED",
         title: `New assignment: ${a.title}`,
-        body: `Due ${a.dueAt.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+        body: `Due ${formatDateTime(a.dueAt)}.`,
         link: `/intern/assignments/${a.id}`,
       });
     }
