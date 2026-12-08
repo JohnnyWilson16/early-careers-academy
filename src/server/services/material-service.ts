@@ -197,7 +197,8 @@ export async function getMaterialDownloadUrl(actor: Actor, materialId: string) {
     if (!material.isPublished || material.uploadStatus !== "READY") throw new NotFoundError("Material");
   } else {
     const where = await readableProgramWhere(actor);
-    const mod = await prisma.module.findFirst({ where: { id: material.moduleId, program: where } });
+    // Staff with read access (mentors) get the files their interns can get: published module, published program.
+    const mod = await prisma.module.findFirst({ where: { id: material.moduleId, isPublished: true, program: { AND: [where, { status: "PUBLISHED" }] } } });
     if (!mod || !material.isPublished) throw new NotFoundError("Material");
   }
   if (material.uploadStatus !== "READY") throw new InvalidStateError("The file upload is not complete.");

@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/database/prisma";
 import { inviteUser, listUsers, setUserStatus, updateUser } from "@/server/services/user-service";
 import { addCohortMembers, getCohort, listCohorts } from "@/server/services/cohort-service";
-import { createProgram, getInternProgram, getProgramForManage, updateProgram } from "@/server/services/program-service";
+import { createProgram, getInternProgram, getProgramForManage, getProgramForStaff, listPrograms, updateProgram } from "@/server/services/program-service";
 import { getInternProgress } from "@/server/services/progress-service";
+import { getMaterialDownloadUrl } from "@/server/services/material-service";
 import { exportCohortReportCsv, getAdminAnalytics, getCohortReport } from "@/server/services/analytics-service";
 import { listAuditLogs } from "@/server/services/settings-service";
 import { createWorld, type World } from "./helpers/world";
@@ -79,6 +80,47 @@ describe("cohort scope", () => {
     const hidden = await prisma.module.create({ data: { programId: w.program.id, title: "Hidden", position: 9, isPublished: false } });
     const program = await getInternProgram(w.actors.internA, w.program.id);
     expect(JSON.stringify(program)).not.toContain(hidden.id);
+  });
+
+  it("a mentor reads the published content of programs in their cohorts, and nothing else", async () => {
+    const mk = (title: string, isPublished: boolean, uploadStatus: "PENDING" | null = null) =>
+      prisma.learningMaterial.create({
+        data: { moduleId: w.module.id, title, type: "TEXT", position: 50, isPublished, content: `${title} body`, uploadStatus, storageKey: `key-${title}-${w.module.id}`, createdById: w.actors.trainer.userId },
+      });
+    const [shown, draft, pending, hiddenModule] = await Promise.all([
+      mk("Shown", true),
+      mk("Draft", false),
+      mk("Pending", true, "PENDING"),
+      prisma.module.create({ data: { programId: w.program.id, title: "Mentor hidden module", position: 8, isPublished: false } }),
+    ]);
+
+    const program = await getProgramForStaff(w.actors.mentor, w.program.id);
+    const json = JSON.stringify(program);
+    expect(json).toContain(shown.id);
+    expect(json).not.toContain(draft.id);
+    expect(json).not.toContain(pending.id);
+    expect(json).not.toContain(hiddenModule.id);
+    expect(json).not.toContain("storageKey");
+
+    const list = await listPrograms(w.actors.mentor, page, "PUBLISHED");
+    expect(list.items.map((p) => p.id)).toEqual([w.program.id]);
+
+    // A mentor of another cohort, and a draft program, get "not found".
+    await expect(getProgramForStaff(w.actors.mentorB, w.program.id)).rejects.toMatchObject({ status: 404 });
+    const draftProgram = await prisma.program.create({
+      data: { organizationId: w.org.id, title: "Draft program", status: "DRAFT", createdById: w.actors.trainer.userId, cohorts: { create: { cohortId: w.cohortA.id } } },
+    });
+    await expect(getProgramForStaff(w.actors.mentor, draftProgram.id)).rejects.toMatchObject({ status: 404 });
+
+    // Files follow the same rule: a published file in a published module, for a mentor of the cohort.
+    const file = (moduleId: string, title: string) =>
+      prisma.learningMaterial.create({
+        data: { moduleId, title, type: "PDF", position: 60, isPublished: true, uploadStatus: "READY", fileName: `${title}.pdf`, storageKey: `file-${title}-${moduleId}`, createdById: w.actors.trainer.userId },
+      });
+    const [openFile, fileInHiddenModule] = await Promise.all([file(w.module.id, "open"), file(hiddenModule.id, "hidden")]);
+    await expect(getMaterialDownloadUrl(w.actors.mentor, openFile.id)).resolves.toHaveProperty("url");
+    await expect(getMaterialDownloadUrl(w.actors.mentorB, openFile.id)).rejects.toMatchObject({ status: 404 });
+    await expect(getMaterialDownloadUrl(w.actors.mentor, fileInHiddenModule.id)).rejects.toMatchObject({ status: 404 });
   });
 
   it("a trainer cannot add members to a cohort they do not train", async () => {

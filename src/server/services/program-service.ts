@@ -65,12 +65,33 @@ export async function getProgramForManage(actor: Actor, programId: string) {
   });
 }
 
-/** Read-only view for staff with reporting access (mentors). */
+/**
+ * Read-only view for staff with reporting access (mentors): what their interns can read.
+ * Published programs, modules and materials only. No storage keys.
+ */
 export async function getProgramForStaff(actor: Actor, programId: string) {
   const where = await readableProgramWhere(actor);
   const program = await prisma.program.findFirst({
-    where: { AND: [where, { id: programId }] },
-    include: { modules: { orderBy: { position: "asc" }, include: { materials: { orderBy: { position: "asc" } } } } },
+    where: { AND: [where, { id: programId, status: "PUBLISHED" }] },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      modules: {
+        where: { isPublished: true },
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          materials: {
+            where: { isPublished: true, OR: [{ uploadStatus: null }, { uploadStatus: "READY" }] },
+            orderBy: { position: "asc" },
+            select: { id: true, title: true, description: true, type: true, url: true, content: true, fileName: true, sizeBytes: true },
+          },
+        },
+      },
+    },
   });
   if (!program) throw new NotFoundError("Program");
   return program;

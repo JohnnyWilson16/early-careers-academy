@@ -21,7 +21,8 @@ export interface InternMaterial {
 
 const ICON = { VIDEO_LINK: PlayCircle, EXTERNAL_LINK: Link2 } as Record<string, typeof FileText>;
 
-export function MaterialItem({ material }: { material: InternMaterial }) {
+/** `readOnly` hides the completion controls, for staff who read the material but do not take the training. */
+export function MaterialItem({ material, readOnly }: { material: InternMaterial; readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const Icon = ICON[material.type] ?? FileText;
   const done = Boolean(material.completedAt);
@@ -53,7 +54,7 @@ export function MaterialItem({ material }: { material: InternMaterial }) {
             </Button>
           )}
           {material.fileName && <DownloadButton path={`/api/v1/materials/${material.id}/download-url`} label="Open file" />}
-          {done ? (
+          {readOnly ? null : done ? (
             <Badge variant="success" className="gap-1">
               <CheckCircle2 className="size-3.5" /> Completed
             </Badge>
