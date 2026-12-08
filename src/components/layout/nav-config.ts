@@ -65,6 +65,7 @@ export const NAV: Record<RoleKey, NavGroup[]> = {
         { href: "/mentor", label: "Overview" },
         { href: "/mentor/reviews", label: "Review queue" },
         { href: "/mentor/interns", label: "My interns" },
+        { href: "/mentor/programs", label: "Programs" },
         { href: "/mentor/history", label: "Evaluation history" },
         { href: "/mentor/performance", label: "Performance" },
       ],

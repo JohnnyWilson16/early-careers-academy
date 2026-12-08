@@ -5,8 +5,16 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export function ProgramList({ programs, basePath }: { programs: Awaited<ReturnType<typeof listPrograms>>["items"]; basePath: string }) {
-  if (programs.length === 0) return <EmptyState title="No training programs" description="Create a program, add modules and materials, then publish it." />;
+export function ProgramList({
+  programs,
+  basePath,
+  emptyHint = "Create a program, add modules and materials, then publish it.",
+}: {
+  programs: Awaited<ReturnType<typeof listPrograms>>["items"];
+  basePath: string;
+  emptyHint?: string;
+}) {
+  if (programs.length === 0) return <EmptyState title="No training programs" description={emptyHint} />;
   return (
     <Table>
       <TableHeader>
